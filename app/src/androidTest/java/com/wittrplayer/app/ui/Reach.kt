@@ -1,9 +1,12 @@
 package com.wittrplayer.app.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performScrollTo
 
@@ -34,6 +37,18 @@ fun SemanticsNodeInteractionsProvider.unreachable(): List<String> {
         val node = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: continue
         if (!node.isCut()) continue
         runCatching { nodes[index].performScrollTo() }
+        // That moves the nearest thing that scrolls. Inside a dialog that scrolls as a whole, the one around it has to move too
+        var around = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull()?.takeIf { it.isCut() }?.parent
+        while (around != null) {
+            val scroll = around.config.getOrNull(SemanticsActions.ScrollBy)?.action
+            val now = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: break
+            if (!now.isCut()) break
+            if (scroll != null) {
+                val by = now.positionInRoot.y - around.positionInRoot.y
+                runCatching { onNode(SemanticsMatcher("the one that scrolls") { it.id == around!!.id }).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) } }
+            }
+            around = around.parent
+        }
         val after = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: continue
         if (after.isCut()) found += "\"${after.words()}\" of ${after.size} shows only ${after.boundsInRoot}"
     }
