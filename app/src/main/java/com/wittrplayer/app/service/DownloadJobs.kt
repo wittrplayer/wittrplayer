@@ -74,7 +74,12 @@ class DownloadJobs @Inject constructor(
     override suspend fun update() = update(notBefore = 0)
 
     /** @param notBefore the least delay in milliseconds, for a job that just ended because nothing could start */
-    suspend fun update(notBefore: Long) = lock.withLock {
+    suspend fun update(notBefore: Long) {
+        QuietStart.await()
+        lock.withLock { plan(notBefore) }
+    }
+
+    private suspend fun plan(notBefore: Long) {
         val line = runner.line()
         for (kind in Kind.entries) {
             val items = line.filter(kind::isFor)
@@ -116,8 +121,9 @@ class DownloadJobs @Inject constructor(
             val remaining = startsAt[kind]?.let { it - now } ?: waiting.minLatencyMillis
             if (remaining <= delay + 1_000) return
         }
+        // Not kept over a restart of the phone: Android would start it then whatever the app is doing. The app starts with the phone
+        // (BootReceiver) and plans it again, see QuietStart
         val job = JobInfo.Builder(kind.jobId, ComponentName(context, DownloadJobService::class.java))
-            .setPersisted(true)
         if (isUnproven && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             job.setRequiredNetwork(networkFor(kind, isUnproven = true))
             job.setExtras(PersistableBundle().apply { putBoolean(DownloadJobService.EXTRA_IS_UNPROVEN, true) })

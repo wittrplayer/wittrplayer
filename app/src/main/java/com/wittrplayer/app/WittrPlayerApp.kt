@@ -33,6 +33,7 @@ import com.wittrplayer.app.service.BackupScheduler
 import com.wittrplayer.app.service.FeedUpdateScheduler
 import com.wittrplayer.app.service.PlaybackCommandKey
 import com.wittrplayer.app.service.PlaybackNotificationManager
+import com.wittrplayer.app.service.QuietStart
 import com.wittrplayer.app.service.StorageCheck
 import com.wittrplayer.app.service.logErrors
 import javax.inject.Inject
@@ -68,6 +69,8 @@ class WittrPlayerApp : Application(), Configuration.Provider, SingletonImageLoad
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
+            // It plans everything again after a restart of the phone, and Android may start a job at once: not while the app starts
+            .setTaskExecutor(QuietStart.executor)
             .setMinimumLoggingLevel(if (BuildConfig.DEBUG) Log.INFO else Log.WARN)
             // With the storage full its own database cannot be opened. Without this it ends the app for that
             .setInitializationExceptionHandler { AppLog.w(TAG, "The scheduled work could not start: ${it.javaClass.simpleName}") }
