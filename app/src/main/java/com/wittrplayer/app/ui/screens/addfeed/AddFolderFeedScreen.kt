@@ -19,7 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,7 +53,8 @@ import com.wittrplayer.app.ui.components.CARD_GAP
 import com.wittrplayer.app.ui.components.SectionCard
 import com.wittrplayer.app.data.repository.FolderChoice
 import com.wittrplayer.app.data.repository.FolderPlan
-import com.wittrplayer.app.ui.navigation.Screen
+import com.wittrplayer.app.ui.navigation.Screen
+
 import com.wittrplayer.app.ui.frame.clearOfPlayer
 
 /** The user picks a folder with audio, for example audiobooks. With audio in subfolders the app asks what each of those is. */
@@ -159,7 +160,7 @@ internal fun FolderQuestion(plan: FolderPlan, onAdd: (FolderChoice, moveBooks: B
 }
 
 @Composable
-private fun MoveBooksDialog(count: Int, onMove: () -> Unit, onClose: () -> Unit) = AlertDialog(
+private fun MoveBooksDialog(count: Int, onMove: () -> Unit, onClose: () -> Unit) = AppDialog(
     onDismissRequest = onClose,
     title = { Text(if (count == 1) "Move this book into this folder?" else "Move these $count books into this folder?") },
     text = {

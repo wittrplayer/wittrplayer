@@ -2,7 +2,7 @@ package com.wittrplayer.app.ui.startup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,7 +17,7 @@ fun BackupAccessOffer(viewModel: BackupAccessViewModel = hiltViewModel()) {
     val offer by viewModel.offer.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), viewModel::answer)
     if (!offer) return
-    AlertDialog(
+    AppDialog(
         onDismissRequest = { viewModel.answer(null) },
         title = { Text("Earlier backups") },
         text = {

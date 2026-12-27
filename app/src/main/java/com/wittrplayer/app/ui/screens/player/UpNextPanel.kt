@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistRemove
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -187,7 +187,7 @@ internal fun UpNextList(
         }
     }
     if (isClearing) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { isClearing = false },
             title = { Text("Clear Up next?") },
             text = { Text("Playback stops after this episode. The episodes, their downloads and My Episodes do not change.") },

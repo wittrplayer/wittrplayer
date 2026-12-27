@@ -1,7 +1,5 @@
 package com.wittrplayer.app.ui.components
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,16 +31,15 @@ private fun MobileDataDialog(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Mobile data") },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
         dismissButton = {
-            Row {
-                TextButton(onClick = { onDismiss(); onOpenSettings() }) { Text("Settings") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
+            // Two buttons of the dialog's own row, which puts them below each other when they do not fit side by side
+            TextButton(onClick = { onDismiss(); onOpenSettings() }) { Text("Settings") }
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }

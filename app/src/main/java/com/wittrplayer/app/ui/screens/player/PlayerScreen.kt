@@ -41,7 +41,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VideocamOff
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -365,7 +365,7 @@ private fun SleepTimerDialog(
 ) {
     var custom by rememberSaveable { mutableStateOf("") }
     val customMinutes = SleepTimer.parseMinutes(custom)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sleep timer") },
         text = {

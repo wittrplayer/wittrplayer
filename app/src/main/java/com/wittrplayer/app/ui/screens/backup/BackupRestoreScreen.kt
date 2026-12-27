@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +73,8 @@ import com.wittrplayer.app.ui.components.ImportSummaryViewModel
 import java.text.DateFormat
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Date
+import java.util.Date
+
 import com.wittrplayer.app.ui.frame.clearOfPlayer
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -357,7 +358,7 @@ private fun FolderRow(
 private fun RestoreDialog(request: RestoreRequest, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val backup = request.backup
     val contents = contents(backup.feeds, backup.episodes)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (request.isUndo) "Undo the last restore?" else "Replace everything with this backup?") },
         text = {

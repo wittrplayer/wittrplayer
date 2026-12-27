@@ -45,7 +45,7 @@ import com.wittrplayer.app.BuildConfig
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -363,7 +363,7 @@ private fun count(n: Int, noun: String): String = if (n == 1) "1 $noun" else "$n
 @Composable
 private fun CleanUpDialog(preview: CleanupPreview, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val nothingToDelete = preview.downloads == 0
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Clean up downloads") },
         text = {

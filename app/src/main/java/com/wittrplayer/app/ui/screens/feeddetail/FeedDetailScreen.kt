@@ -42,7 +42,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -188,7 +188,7 @@ fun FeedDetailScreen(
     }
 
     problem?.let { text ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = viewModel::dismissProblem,
             title = { Text("Not saved") },
             text = { Text(text) },
@@ -357,7 +357,7 @@ fun FeedDetailScreen(
         val unusedSuggestions = predefinedCategories.filter { suggestion ->
             categories.none { it.name.equals(suggestion, ignoreCase = true) }
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = {
                 showCategoryDialog = false
                 newCategoryName = ""
@@ -697,7 +697,7 @@ private fun SettingsTab(state: FeedDetailUiState.Success, viewModel: FeedDetailV
 
     // Feed URL edit dialog
     if (showUrlDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showUrlDialog = false },
             title = { Text("Change podcast address") },
             text = {

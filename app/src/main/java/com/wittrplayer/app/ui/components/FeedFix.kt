@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -223,7 +222,7 @@ internal fun RemoveDialog(removal: FeedFix.Remove, onKeep: () -> Unit, onRemove:
     val (feed, protectedEpisodes, books) = removal
     val isFolder = feed.isVirtualFeed
     val hasProtected = protectedEpisodes > 0
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onClose,
         title = { Text(if (hasProtected || isFolder) "Remove “${feed.title}”?" else "Unsubscribe from “${feed.title}”?") },
         text = { Text(removalText(isFolder, protectedEpisodes, feed.isUpdateStopped, books), Modifier.verticalScroll(rememberScrollState())) },
@@ -243,7 +242,7 @@ internal fun RemoveDialog(removal: FeedFix.Remove, onKeep: () -> Unit, onRemove:
 @Composable
 internal fun RemoveSeveralDialog(removal: FeedFix.RemoveSeveral, onRemove: (keepsProtected: Boolean) -> Unit, onClose: () -> Unit) {
     val withProtected = removal.protectedEpisodes.size
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onClose,
         title = { Text("Remove ${severalNames(removal.feeds)}?") },
         text = { Text(removalText(removal.feeds, removal.protectedEpisodes), Modifier.verticalScroll(rememberScrollState())) },

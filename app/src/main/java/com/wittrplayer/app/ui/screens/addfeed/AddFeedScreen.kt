@@ -27,7 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Podcasts
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -142,7 +142,7 @@ fun AddFeedScreen(
         val unusedSuggestions = predefinedCategories.filter { suggestion ->
             categories.none { it.name.equals(suggestion, ignoreCase = true) }
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { viewModel.skipCategory() },
             title = { Text("Add to a category?") },
             text = {

@@ -3,7 +3,7 @@ package com.wittrplayer.app.ui.startup
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,7 +68,7 @@ fun DownloadAccessOffer(viewModel: BackupNoticesViewModel = hiltViewModel()) {
     val isAsking by viewModel.asksForDownload.collectAsState()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), viewModel::answerDownload)
     if (!isAsking) return
-    AlertDialog(
+    AppDialog(
         onDismissRequest = { viewModel.answerDownload(false) },
         title = { Text("Keep backups in Download?") },
         text = {
@@ -90,7 +90,7 @@ fun DownloadAccessOffer(viewModel: BackupNoticesViewModel = hiltViewModel()) {
 fun UpdateBackupNotice(onOpenBackups: () -> Unit, viewModel: BackupNoticesViewModel = hiltViewModel()) {
     val problem by viewModel.updateProblem.collectAsState()
     if (problem == null) return
-    AlertDialog(
+    AppDialog(
         onDismissRequest = {},   // it matters enough to be answered
         title = { Text("No backup from before the update") },
         text = {

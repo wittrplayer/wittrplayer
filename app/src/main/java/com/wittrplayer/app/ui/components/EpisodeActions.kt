@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -333,7 +332,7 @@ fun rememberEpisodeActions(
 
 @Composable
 internal fun DeleteDownloadDialog(title: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete download?") },
         text = { Text("The file of “$title” is deleted from this phone. What you played is kept.") },

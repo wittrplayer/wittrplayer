@@ -18,7 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -49,7 +49,8 @@ import com.wittrplayer.app.ui.components.CARD_GAP
 import com.wittrplayer.app.ui.components.CARD_SHAPE
 import com.wittrplayer.app.ui.components.MiddleText
 import com.wittrplayer.app.data.local.entity.SmartPlaylistEntity
-import com.wittrplayer.app.ui.navigation.Screen
+import com.wittrplayer.app.ui.navigation.Screen
+
 import com.wittrplayer.app.ui.frame.clearOfPlayer
 
 /**
@@ -132,7 +133,7 @@ fun SmartPlaylistListScreen(
     }
 
     if (showCreateDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showCreateDialog = false; newName = "" },
             title = { Text("New Playlist") },
             text = {

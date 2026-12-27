@@ -1,6 +1,5 @@
 package com.wittrplayer.app.ui
 
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -8,8 +7,8 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performScrollTo
 
-/** A text field counts the room of its label, which stands outside it: a little may be cut off. */
-private const val SHOWN = 0.85f
+/** A text field counts the room of its label, and a radio button the room for a finger around it: a little may be cut off. */
+private const val SHOWN = 0.75f
 
 /**
  * What can be tapped and cannot be brought on screen in full: a button below the end of a screen that does not scroll. Each one is
@@ -17,7 +16,7 @@ private const val SHOWN = 0.85f
  */
 fun SemanticsNodeInteractionsProvider.unreachable(): List<String> {
     fun SemanticsNode.isCut(): Boolean {
-        val shown = layoutInfo.coordinates.boundsInRoot()   // the part that nothing cuts off
+        val shown = boundsInRoot   // the part that nothing cuts off
         return layoutInfo.isPlaced && size.width > 0 && size.height > 0 && run {
             // Something taller than the screen, such as a text field with a long note below it, never shows in full: enough to tap does
             val enough = 40f * layoutInfo.density.density
@@ -36,7 +35,7 @@ fun SemanticsNodeInteractionsProvider.unreachable(): List<String> {
         if (!node.isCut()) continue
         runCatching { nodes[index].performScrollTo() }
         val after = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: continue
-        if (after.isCut()) found += "\"${after.words()}\" of ${after.size} shows only ${after.layoutInfo.coordinates.boundsInRoot()}"
+        if (after.isCut()) found += "\"${after.words()}\" of ${after.size} shows only ${after.boundsInRoot}"
     }
     return found.distinct()
 }

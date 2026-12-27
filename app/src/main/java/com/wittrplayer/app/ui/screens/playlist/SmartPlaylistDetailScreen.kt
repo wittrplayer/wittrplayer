@@ -1,7 +1,7 @@
 package com.wittrplayer.app.ui.screens.playlist
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,7 +112,7 @@ fun SmartPlaylistDetailScreen(
     val leave: () -> Unit = { if (viewModel.hasUnsavedChanges) asksToDiscard = true else navController.popBackStack() }
     BackHandler(enabled = viewModel.hasUnsavedChanges) { asksToDiscard = true }
     if (asksToDiscard) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { asksToDiscard = false },
             title = { Text("Discard changes?") },
             text = { Text("The changes to this playlist have not been saved.") },

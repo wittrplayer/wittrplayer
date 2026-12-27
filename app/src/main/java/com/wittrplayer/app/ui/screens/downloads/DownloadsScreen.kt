@@ -21,7 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -79,7 +79,7 @@ fun DownloadsScreen(navController: NavController, viewModel: DownloadsViewModel 
     var isSorting by rememberSaveable { mutableStateOf(false) }
     var cleanUp by remember { mutableStateOf<CleanUp?>(null) }
 
-    if (isCancelling) AlertDialog(
+    if (isCancelling) AppDialog(
         onDismissRequest = { isCancelling = false },
         title = { Text("Cancel all downloads") },
         text = { Text("Stop every download that waits or runs? Episodes that are already downloaded are kept.") },
@@ -189,12 +189,12 @@ private fun CleanUpDialog(cleanUp: CleanUp, onDelete: () -> Unit, onDismiss: () 
         1    -> "1 protected episode stays on this phone."
         else -> "${cleanUp.kept} protected episodes stay on this phone."
     }
-    if (cleanUp.episodeIds.isEmpty()) AlertDialog(
+    if (cleanUp.episodeIds.isEmpty()) AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nothing to delete") },
         text = { Text(kept ?: "No download on this phone has been played to the end.") },
         confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } }
-    ) else AlertDialog(
+    ) else AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(cleanUp.title) },
         text = {

@@ -1,5 +1,8 @@
 package com.wittrplayer.app.ui.frame
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.wittrplayer.app.ui.screens.feedlist.unplayedLabel
 import androidx.compose.ui.semantics.contentDescription
 import androidx.activity.compose.BackHandler
@@ -256,9 +259,15 @@ internal fun PanelHeader(title: String, subtitle: String? = null) {
  */
 @Composable
 internal fun PanelFooter(onHeight: (Int) -> Unit = {}, content: @Composable () -> Unit) {
+    // At most half of the window: with large text on a phone on its side the buttons stand below each other and are taller than the
+    // panel. The last ones were then cut off, and the list above them had no room. Now the buttons scroll in their half
+    val most = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
     Column(Modifier.onSizeChanged { onHeight(it.height) }) {
         HorizontalDivider(thickness = 2.dp, color = LocalFrameColors.current.line)
-        Column(Modifier.padding(vertical = 4.dp).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { content() }
+        Column(
+            Modifier.heightIn(max = most).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+        ) { content() }
     }
 }
 

@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,7 +53,8 @@ import com.wittrplayer.app.ui.frame.AppBar
 import com.wittrplayer.app.ui.frame.MoreMenu
 import com.wittrplayer.app.data.local.entity.CategoryEntity
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
 import com.wittrplayer.app.ui.frame.clearOfPlayer
 
 /**
@@ -128,7 +129,7 @@ fun CategoryManagementScreen(
     }
 
     sorting?.let { what ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { sorting = null },
             title = { Text(if (what == Sorting.CATEGORIES) "Sort categories A to Z?" else "Sort podcasts A to Z?") },
             text = {
@@ -149,7 +150,7 @@ fun CategoryManagementScreen(
 
     // ── Create category dialog ────────────────────────────────────────────────
     if (showCreateDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = {
                 showCreateDialog = false
                 viewModel.onNewCategoryNameChange("")
@@ -187,7 +188,7 @@ fun CategoryManagementScreen(
 
     // ── A rename to a name that another category has ──────────────────────────
     viewModel.mergeQuestion?.let { question ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { viewModel.answerMerge(false) },
             title = { Text("Merge with the existing category?") },
             text = {
@@ -204,7 +205,7 @@ fun CategoryManagementScreen(
     // ── Rename dialog ─────────────────────────────────────────────────────────
     categoryToRename?.let { category ->
         var nameInput by remember(category.id) { mutableStateOf(category.name) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { categoryToRename = null },
             title = { Text("Rename Category") },
             text = {
@@ -242,7 +243,7 @@ fun CategoryManagementScreen(
             ""
         } ?: ""
 
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { categoryToDelete = null },
             title = { Text("Remove Category") },
             text = {

@@ -9,7 +9,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -153,7 +152,7 @@ fun EpisodeSelectionBar(actions: EpisodeActions, allIds: () -> List<Long>) {
 /** Asks before the files of several episodes go, and says how many. */
 @Composable
 internal fun BulkDeleteDialog(delete: BulkDelete, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (delete.episodes.isEmpty()) "Nothing to delete" else delete.question) },
         text = { Text(if (delete.episodes.isEmpty()) "The selected episodes are protected, so their downloads are kept." else delete.explanation) },

@@ -29,7 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,7 +63,8 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.wittrplayer.app.ui.frame.AppBar
 import com.wittrplayer.app.data.repository.PodcastSearchResult
-import com.wittrplayer.app.ui.navigation.Screen
+import com.wittrplayer.app.ui.navigation.Screen
+
 import com.wittrplayer.app.ui.frame.clearOfPlayer
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -189,7 +190,7 @@ fun PodcastSearchScreen(
         val unusedSuggestions = predefinedCategories.filter { suggestion ->
             categories.none { it.name.equals(suggestion, ignoreCase = true) }
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = {
                 viewModel.skipCategory()
                 newCategoryName = ""

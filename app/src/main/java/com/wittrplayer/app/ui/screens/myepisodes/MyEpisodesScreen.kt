@@ -43,7 +43,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.AlertDialog
+import com.wittrplayer.app.ui.components.AppDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
@@ -150,7 +150,7 @@ fun MyEpisodesScreen(
 
     var showClearDialog by remember { mutableStateOf(false) }
     if (showClearDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text("Clear My Episodes") },
             text = {
