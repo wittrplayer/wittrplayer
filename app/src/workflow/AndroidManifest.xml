@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Only in the build for the workflow tests (docs/WORKFLOW_TESTS.md). It lets the rig read the state of the app; it changes nothing. -->
+        <provider
+            android:name=".rig.RigHook"
+            android:authorities="${applicationId}.rig"
+            android:exported="false" />
+    </application>
+</manifest>

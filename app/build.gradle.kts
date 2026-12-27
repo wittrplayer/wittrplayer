@@ -71,6 +71,13 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // For the workflow tests only (docs/WORKFLOW_TESTS.md): a debug build under an app ID of its own, so that a run can never
+        // touch an installed WittrPlayer or its data. The hook of the rig is in src/workflow and in no other build.
+        create("workflow") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".workflow"
+            matchingFallbacks += "debug"
+        }
     }
 
     // "play" has Google Cast, for Google Play and the APKs on GitHub. "foss" has nothing proprietary, for F-Droid.
@@ -97,6 +104,11 @@ android {
 }
 
 // Exported schemas are the starting point for the migration tests
+// The workflow build is driven from outside: it has no unit tests of its own
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("workflow")) {
+    it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = false
+}
+
 android.sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 // The podcast lists of other apps, for the unit tests and the device tests
 android.sourceSets.getByName("androidTest").resources.directories.add("$projectDir/src/test/resources")
