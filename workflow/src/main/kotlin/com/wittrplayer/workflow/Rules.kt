@@ -1,0 +1,255 @@
+package com.wittrplayer.workflow
+
+import kotlin.math.abs
+
+/**
+ * The rules that must hold after every step (docs/WORKFLOW_TESTS.md has them in words). Each gets the state before the step, the
+ * state after it, and what the rig knows: the settings chosen on screen, what the user did in the step, what the server served.
+ */
+object Rules {
+    private const val NEVER = 99_999
+
+    fun check(run: Run, before: AppState?, after: AppState, served: List<Request>) {
+        if (before != null) {
+            protectedStay(run, before, after)
+            positions(run, before, after)
+            limits(run, before, after)
+            lists(run, before, after)
+        }
+        files(run, after)
+        stuck(run, after)
+        mobileData(run, before, after, served)
+        settings(run, after)
+        screen(run, after)
+    }
+
+    // 1 ── A protected episode is never deleted automatically ─────────────────
+
+    private fun protectedStay(run: Run, before: AppState, after: AppState) {
+        for (was in before.episodes.filter { it.isProtected && it.isDownloaded }) {
+            if (was.id in run.journal.deleted) continue
+            val now = after.byId[was.id]
+            if (now == null) run.fail("Protected", "$was was protected and is gone from the app")
+            else if (!now.isDownloaded || after.fileSize(now) == null) run.fail("Protected", "$was was protected, and its download was deleted (now ${now.download})")
+        }
+    }
+
+    // 2 ── A saved position never jumps back or restarts by itself ────────────
+
+    private fun positions(run: Run, before: AppState, after: AppState) {
+        for (now in after.episodes) {
+            val was = before.byId[now.id] ?: continue
+            if (now.id in run.journal.positionMoved || now.id in run.journal.leftMyEpisodes) continue
+            // Finished in this step: the app may put it back at its start. And one that was finished starts again when it is played
+            if (now.playState == "PLAYED" || was.playState == "PLAYED") continue
+            if (now.position < was.position - 2000) {
+                run.fail("Position", "$now was at ${was.position / 1000} s and is now at ${now.position / 1000} s (${was.playState} to ${now.playState})")
+            }
+            if (was.playState == "IN_PROGRESS" && now.playState == "NEW") run.fail("Position", "$now was begun and now counts as new")
+        }
+    }
+
+    // 3 ── Downloads stay within the limits ──────────────────────────────────
+
+    private fun limits(run: Run, before: AppState, after: AppState) {
+        for (feed in after.feeds) {
+            val episodes = after.episodes.filter { it.feedId == feed.id }
+            val count = run.effective(feed, "downloadCount", "global_download_count", "1").toInt()
+            val keep = run.effective(feed, "maxEpisodesToKeep", "global_max_keep", "5").toInt()
+            val days = run.effective(feed, "maxTrackAgeDays", "global_delete_older_than_days", "$NEVER").toInt()
+            fun newest(n: Int, of: List<Ep>) = of.sortedWith(compareByDescending<Ep> { it.pubDate }.thenBy { it.id }).take(n).map { it.id }.toSet()
+
+            // "How many new episodes to download": what the app downloaded by itself in this step is among the newest
+            val window = newest(if (keep == 0) count else minOf(count, keep), episodes.filter { !it.isArchived && it.download != "DELETED" })
+            for (now in episodes.filter { it.isDownloaded && !it.isManual }) {
+                val was = before.byId[now.id] ?: continue
+                if (!was.isDownloaded && was.download != "DOWNLOADING" && now.id !in window) {
+                    run.fail("Limits", "\"${feed.title}\" downloads $count new, and the app downloaded $now, which is not among the newest $count")
+                }
+            }
+
+            // The other two limits apply when the app cleans up, which is after an update that worked
+            val wasFeed = before.feeds.firstOrNull { it.id == feed.id } ?: continue
+            if (feed.lastUpdated == wasFeed.lastUpdated || feed.problem != null || feed.hasFailed || !feed.autoUpdate) continue
+            fun isSpared(e: Ep) = e.isProtected || e.id == after.current || e.id in after.waiting || (e.isManual && e.playState != "PLAYED") ||
+                e.replayPending || e.pubDate == 0L
+            val downloaded = episodes.filter { it.isDownloaded && !isSpared(it) }
+            if (keep > 0) {
+                val kept = newest(keep, episodes.filter { (!it.isArchived || it.isDownloaded) && it.download != "DELETED" })
+                downloaded.filter { it.id !in kept }.forEach {
+                    run.fail("Limits", "\"${feed.title}\" keeps $keep downloads, and $it is still there although it is not among the newest $keep")
+                }
+            }
+            if (days < NEVER) downloaded.filter { after.now - it.pubDate > (days + 1) * FakeServer.DAY }.forEach {
+                run.fail("Limits", "\"${feed.title}\" deletes after $days days, and $it of ${(after.now - it.pubDate) / FakeServer.DAY} days ago is still there")
+            }
+        }
+    }
+
+    // 4 ── What shows as downloaded is complete, and no file is left behind ───
+
+    private fun files(run: Run, after: AppState) {
+        val claimed = HashSet<String>()
+        for (episode in after.episodes) {
+            val path = episode.file?.replace('\\', '/')?.let { p -> p.indexOf("/podcasts/").takeIf { it >= 0 }?.let { p.substring(it) } }
+            val file = path?.let { p -> after.files.keys.firstOrNull { it.endsWith(p) } }
+            if (file != null) claimed += file
+            if (episode.isDownloaded) {
+                val size = file?.let { after.files[it] }
+                val full = run.served(episode)?.bytes
+                if (size == null) run.fail("Files", "$episode shows as downloaded and has no file")
+                else if (full != null && size != full) run.fail("Files", "$episode shows as downloaded with $size of $full bytes on the phone")
+            } else if (file != null && episode.download != "DOWNLOADING") {
+                run.fail("Files", "$episode is ${episode.download}, and its file is still on the phone")
+            }
+        }
+        after.files.keys.filter { "/podcasts/" in it && it !in claimed }.forEach {
+            run.fail("Files", "The file ${it.substringAfter("/podcasts/")} belongs to no episode")
+        }
+        // A part of a download that nobody is waiting for
+        for (file in after.files.keys.filter { "/unfinished/" in it && it.endsWith(".part") }) {
+            val id = file.substringAfterLast('/').removeSuffix(".part").toLongOrNull() ?: continue
+            val state = after.byId[id]?.download
+            if (state != "DOWNLOADING" && state != "FAILED") run.fail("Files", "A part of a download is left behind for an episode that is ${state ?: "gone"}")
+        }
+    }
+
+    // 5 ── My Episodes and Up next lose and double nothing by themselves ──────
+
+    private fun lists(run: Run, before: AppState, after: AppState) {
+        val journal = run.journal
+        for (id in before.myEpisodes - after.myEpisodes.toSet()) {
+            val now = after.byId[id]
+            val was = before.byId[id]
+            val isExplained = id in journal.leftMyEpisodes || id in journal.deleted || now == null || now.playState == "PLAYED" ||
+                // An automatic download leaves when the app deletes its file
+                (was?.isDownloaded == true && !now.isDownloaded)
+            if (!isExplained) run.fail("Lists", "$now left My Episodes although nobody removed it (${now?.playState}, ${now?.download})")
+        }
+        val stayed = before.myEpisodes.filter { it in after.myEpisodes }
+        if (stayed != after.myEpisodes.filter { it in stayed }) run.fail("Lists", "My Episodes changed its order by itself")
+        val flagged = after.episodes.filter { it.isInMyEpisodes }.map { it.id }.toSet()
+        if (flagged != after.myEpisodes.toSet()) {
+            run.fail("Lists", "My Episodes disagrees with itself: ${(flagged - after.myEpisodes.toSet()).size} marked but not listed, ${(after.myEpisodes.toSet() - flagged).size} listed but not marked")
+        }
+
+        if (after.waiting.size != after.waiting.toSet().size) run.fail("Lists", "Up next has the same episode twice: ${after.waiting}")
+        if (!journal.changedUpNext) {
+            // Playing on takes episodes from the front; nothing else may change
+            val isRest = after.waiting == before.waiting.takeLast(after.waiting.size)
+            // A manual download can be put next while My Episodes plays; the rig starts none in such a step
+            if (!isRest) run.fail("Lists", "Up next changed by itself: it was ${names(before, before.waiting)} and is ${names(after, after.waiting)}")
+        }
+    }
+
+    private fun names(state: AppState, ids: List<Long>) = ids.map { state.byId[it]?.title?.take(24) ?: "episode $it" }.toString()
+
+    // 6 ── No download stays stuck for good ──────────────────────────────────
+
+    private fun stuck(run: Run, after: AppState) {
+        val waiting = after.episodes.filter { it.download == "DOWNLOADING" }.map { it.id }.toSet()
+        run.world.waitingSince.keys.retainAll(waiting)
+        if (!run.canDownload()) { run.world.waitingSince.clear(); return }
+        for (id in waiting) {
+            val since = run.world.waitingSince.getOrPut(id) { System.currentTimeMillis() }
+            // The app tries again after 30 seconds, 1, 2 and 4 minutes, and then gives up
+            if (System.currentTimeMillis() - since > 12 * 60_000) run.fail("Alive", "${after.byId[id]} has been downloading for 12 minutes with Wi-Fi and room on the phone")
+        }
+    }
+
+    // 7 ── No mobile data when the settings say Wi-Fi only ───────────────────
+
+    private fun mobileData(run: Run, before: AppState?, after: AppState, served: List<Request>) {
+        val mayStream = HashSet<Long>()
+        listOfNotNull(before, after).forEach { state -> state.current?.let(mayStream::add); mayStream += state.waiting }
+        val asksToStream = run.world.general["stream_on_wifi_only"] == "true"
+        for (request in served.filter { it.net == Net.MOBILE }) {
+            val episode = run.server.episode(request.path)
+            if (episode != null) {
+                val own = after.episodes.firstOrNull { it.guid == episode.guid } ?: continue
+                val feed = after.feeds.firstOrNull { it.id == own.feedId }
+                val isWifiOnly = run.effective(feed, "downloadOnlyOnWifi", "download_on_wifi_only", "true") in listOf("true", "1")
+                val isStream = own.id in mayStream && (!asksToStream || own.id in run.world.streamConfirmed)
+                if (isWifiOnly && !isStream && !own.mobileAllowed) run.fail("Mobile data", "The app fetched the audio of $own over mobile data")
+            } else if (request.path.endsWith("/feed.xml") && run.world.general["update_on_wifi_only"] == "true" && !run.journal.refreshedByHand &&
+                // An update the user asked for may still be trying a server that does not answer, a few minutes later
+                request.at - run.world.updatedByHandAt !in 0..180_000
+            ) {
+                run.fail("Mobile data", "The app updated a podcast over mobile data by itself, with \"Update on Wi-Fi only\" on")
+            }
+        }
+    }
+
+    // 9 ── The setting on screen is the setting the app has ──────────────────
+
+    private fun same(a: String?, b: String): Boolean {
+        if (a == null) return false
+        val (x, y) = a.toDoubleOrNull() to b.toDoubleOrNull()
+        return if (x != null && y != null) abs(x - y) < 0.01 else a.equals(b, ignoreCase = true)
+    }
+
+    private fun settings(run: Run, first: AppState) {
+        // The app stores a setting a moment after the tap. Only one that is still not there after a few seconds counts
+        var after = first
+        if (run.world.general.any { !same(after.setting(it.key), it.value) }) {
+            Thread.sleep(4000)
+            after = run.stateNow() ?: first
+        }
+        for ((key, value) in run.world.general) {
+            val has = after.setting(key)
+            if (!same(has, value)) run.fail("Settings", "The setting $key was chosen as $value on screen, and the app has ${has ?: "nothing"}")
+        }
+        for ((title, own) in run.world.own) {
+            val feed = after.feeds.firstOrNull { it.title == title } ?: continue
+            for ((column, value) in own) {
+                val has = feed.own(column)?.asString
+                if (!same(has, value)) run.fail("Settings", "\"$title\" got its own $column of $value on screen, and the app has ${has ?: "nothing"}")
+            }
+        }
+    }
+
+    // 10 ── No broken word, and nothing behind the mini player ───────────────
+
+    private fun screen(run: Run, after: AppState) {
+        val screen = after.screen
+        if (screen.isFrozen) { run.fail("Alive", "The app did not answer for 8 seconds"); return }
+        val player = screen.tagged("mini_player")
+        for (node in screen.all.filter { it.broken != null }) {
+            val isInPlayer = player != null && screen.ancestors(node).any { it === player }
+            val place = if (isInPlayer) "in the mini player" else "elsewhere"
+            run.flaw("Screen", if (isInPlayer) place else node.broken!!, "A word is broken over two lines${if (isInPlayer) " $place" else ""}: ${node.broken}")
+        }
+        if (player == null) return
+        // Under the full player, a panel, a menu or a dialog the mini player is covered itself
+        if (screen.tagged("player_sheet") != null || screen.hasDialog || screen.all.any { it.desc == "Close panel" }) return
+        val around = screen.ancestors(player).toSet()
+        for (node in screen.windows[player.window].filter { it.isShown && (it.label != null || it.isClickable) }) {
+            if (node === player || node in around || screen.ancestors(node).any { it === player } || !node.overlaps(player)) continue
+            val list = screen.ancestors(node).firstOrNull { it.scroll != null }
+            // In a list, something may lie behind the player as long as the list can still be moved up
+            if (list == null || list.scroll!!.first >= list.scroll.second) {
+                run.flaw("Screen", "behind ${node.label ?: node.role}", "$node is behind the mini player" + if (list != null) ", with the list at its end" else "")
+            }
+        }
+    }
+
+    // 8 ── Playing: asked of Android, not of the app ─────────────────────────
+
+    fun playing(run: Run, after: AppState?) {
+        val playing = run.device.playing()
+        val expected = run.journal.expectPlaying
+        if (playing.isPlaying) run.world.hasPlayedSinceStart = true
+        if (run.world.isInCall && playing.isPlaying) run.fail("Playing", "The app plays during a phone call")
+        else if (expected != null && playing.isPlaying != expected) {
+            run.fail("Playing", if (expected) "The app should be playing and is not" else "The app should not be playing and is")
+        }
+        if (run.device.soundingPlayers() > 1) run.fail("Playing", "Two players of the app make sound at once")
+        // The speed is the podcast's own, or else the general one
+        val current = after?.current?.let { after.byId[it] }
+        if (playing.isPlaying && current != null) {
+            val feed = after.feeds.firstOrNull { it.id == current.feedId }
+            val speed = run.effective(feed, "playbackSpeed", "global_playback_speed", "1.0").toFloat()
+            if (abs(playing.speed - speed) > 0.01f) run.fail("Settings", "$current plays at ${playing.speed}, and the speed chosen for it is $speed")
+        }
+    }
+}
