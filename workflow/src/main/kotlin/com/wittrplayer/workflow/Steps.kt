@@ -81,7 +81,11 @@ object Steps {
         val screen = screen()
         if (!screen.hasDialog && screen.has("Back") && screen.has("Settings") && screen.top.any { it.text == "Playback" || it.text == "Interface" || it.text == "Downloads" }) return
         goHome()
-        tap("Up next,*")
+        // A slowed device now and then loses the tap, or opens the panel late
+        for (attempt in 1..3) {
+            tap("Up next,*")
+            if (has("Settings", 6)) break
+        }
         tap("Settings")
         find("Playback")
     }

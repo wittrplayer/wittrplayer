@@ -95,8 +95,10 @@ object Runner {
         device.sh("pm uninstall ${Device.PACKAGE}; rm -rf /sdcard/Download/WittrPlayer")
         device.freeStorage()
         device.slow(false)
+        // Without Android's own dialogs: "Pixel Launcher isn't responding" of a just started emulator lies over the app and takes the
+        // taps. A freeze of the app is still seen, in Android's log.
         device.sh(
-            "settings put global captive_portal_mode 0; svc power stayon true; cmd uimode night no; settings put system font_scale 1.0;" +
+            "settings put global hide_error_dialogs 1; settings put global captive_portal_mode 0; svc power stayon true; cmd uimode night no; settings put system font_scale 1.0;" +
                 " settings put system accelerometer_rotation 0; settings put system user_rotation 0; input keyevent 82"
         )
         device.readSize()

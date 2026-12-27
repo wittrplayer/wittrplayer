@@ -208,6 +208,7 @@ class Run(
         // First a moment for it to appear by itself, as long as there is nothing to scroll
         waitUntil(seconds) { screen().let { s -> s.shows(label) != null || s.top.any { it.scroll != null && it.scroll.second > 0 } } }
         var screen = screenAtRest()
+        val trail = StringBuilder()
         for (direction in listOf(1, -1)) {
             for (stroke in 0 until 40) {
                 screen.shows(label)?.takeIf { isReachable(screen, it) }?.let { return it }
@@ -215,6 +216,7 @@ class Run(
                     ?: throw RigProblem("Nothing on screen says \"$label\", and nothing scrolls. It says: ${screen.words()}")
                 val (at, end) = list.scroll!!
                 val isFound = screen.shows(label) != null
+                trail.append(if (direction == 1) " v" else " ^").append(at.toInt()).append('/').append(end.toInt())
                 if (!isFound && ((direction == 1 && at >= end) || (direction == -1 && at <= 0.0))) break
                 // A short stroke in the upper part of the list: clear of the mini player, and never far enough to pass an item by
                 val from = list.top + list.height * 55 / 100
@@ -223,7 +225,7 @@ class Run(
                 screen = screenAtRest()
             }
         }
-        throw RigProblem("Nothing on screen says \"$label\", also after scrolling. It says: ${screen.words()}")
+        throw RigProblem("Nothing on screen says \"$label\", also after scrolling (${trail.trim()}). It says: ${screen.words()}")
     }
 
     fun type(text: String) {
