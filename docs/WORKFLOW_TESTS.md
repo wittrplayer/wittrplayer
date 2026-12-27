@@ -32,7 +32,7 @@ Android module at all.
 ### The hook
 
 The rig has to know what the app holds: the database, the settings, the files and what is on screen. The hook (`RigHook`) answers that
-over a socket on the device itself, which the rig reaches with `adb forward`. It **only reads**. It has three questions: `ping` (is the
+over a socket on the device itself (port 47836, for the device alone), which the rig reaches with `adb forward`. It **only reads**. It has three questions: `ping` (is the
 main thread alive), `ui` (the Compose nodes of every window, with their places on screen, and any word that is broken over two lines) and
 `state` (every table of the database, the settings, the files with their sizes, the free storage, and `ui`).
 
@@ -50,7 +50,11 @@ There is no other hook. In particular the app has no clock of its own for tests:
 3. **Steps.** Each step is one thing a user does ("play the first episode of My Episodes"), or one piece of trouble ("the internet
    drops"). After every step the rig waits until the app has come to rest, reads the state and checks every rule.
 4. **Report.** A run that breaks no rule passes. A run stops at the first broken rule, because what comes after it is no longer the run
-   that the number describes.
+   that the number describes. The exception is the rule about looks (rule 10): a broken word spoils nothing that follows, so the rig
+   takes a screenshot, reports each such fault once, and the run goes on. It still counts as failed.
+
+A run ends in one of three ways: `PASS`, `FAIL` (a rule was broken) or `RIG` (the rig could not carry the run out, for example because
+a tap did not land; this says nothing about the app).
 
 ### Random, and still the same every time
 
@@ -73,7 +77,9 @@ is out of reach, as the internet would be.
   answer) and answer slowly. It writes down every request with its time, which is how the rig knows what the app fetched while the phone
   was on mobile data.
 
-No run uses the internet. The app's own first-run choice of a starter podcast is declined, as a user would decline it.
+No run uses the internet. The emulators are started without a name server, so they find no host but the fake server. The first start of
+the app, with its welcome, happens with the network off: after the welcome the app would otherwise subscribe to its starter podcast,
+which is a real one.
 
 ### Time
 
@@ -83,6 +89,7 @@ A run covers several days in minutes:
   are due, without overriding their conditions: a podcast update that waits for Wi-Fi still waits for Wi-Fi.
 - Episodes are short, and to finish one the persona skips forward until the end is near, as a user in a hurry would.
 - After a restart of the emulator the rig sets the clock again at once, because an emulator takes the time of the PC when it starts.
+- The dates in a run are therefore later than today's, by the days that passed in it.
 
 ### Trouble
 
@@ -91,14 +98,14 @@ Mixed in at random, each one a step of its own:
 | Trouble | How the rig does it |
 |---|---|
 | The internet drops and returns | Wi-Fi and mobile data off, and on again |
-| From Wi-Fi to mobile data, and back | Wi-Fi off with mobile data on. Android then reports a connection with a data limit |
+| From Wi-Fi to mobile data, and back | Wi-Fi off with mobile data on. Android then reports a connection with a data limit. Back on Wi-Fi, newer versions of Android have to be told once to join the emulator's network again |
 | The app is killed | The process is killed, as Android does when memory is short. Not "Force stop" |
 | The phone restarts | The emulator restarts |
 | A day or a week passes | The clock moves forward |
 | A feed fails, hangs or moves | The fake server does it |
-| Storage is nearly full | A large file fills the storage of the emulator until less than the app's minimum is free, and is removed later |
+| Storage is nearly full | Two large files fill the storage of the emulator until about 30 MB is free as the app sees it, which is less than the app's minimum, and are removed later. The first file leaves room to spare and the second is measured, because storage that is full to the last byte is another fault, one the app cannot survive: its database can no longer be written |
 | A phone call takes the audio | The emulator rings, the call is taken and ended |
-| A headset connects or disconnects | The signals that Android sends for it, and the headset's button as a media key |
+| A headset connects or disconnects | The signals that Android sends for it, and the headset's button as the key a wired headset sends (`input keyevent 79`). After the app has started anew, the rig expects nothing of the button until something has played: Android sends the button only to an app that has played, and the app has no media button receiver, by choice |
 | The screen rotates | Android's rotation setting |
 | The text size changes | Android's text size setting |
 
@@ -144,7 +151,9 @@ exist on any PC:
 | `wf-a11-phone`, `wf-a11-small` | 11 (API 30) | `system-images;android-30;default;x86_64` | the same two |
 | `wf-a17-phone`, `wf-a17-small` | 17 (API 37.0) | `system-images;android-37.0;google_apis_ps16k;x86_64` | the same two |
 
-All have 2 GB of memory, 4 processor cores and 2 GB of storage. These are the images of `docs/TEST_EMULATORS.md`; none has the Play
+The phone is made from the device profile `pixel_6` and the small one from `Nexus 4`, each with the screen of the table. All have 2 GB
+of memory, 4 processor cores, 2 GB of storage and a hardware keyboard, so that the on-screen keyboard does not cover what a step needs.
+They start without a window, without sound and with their data wiped. These are the images of `docs/TEST_EMULATORS.md`; none has the Play
 Store, which the rig needs, because it sets the clock and kills the app as the system would.
 
 Which device a run uses follows from its number: the version of Android in turn (8, 11, 17) and the size in turn (phone, small), among
@@ -168,7 +177,7 @@ those the command allows. `--device <serial>` uses a device that is already runn
 | `--device emulator-5554` | Use this running device and make none | make and start emulators |
 | `--out <folder>` | Where the reports go | see "Settings of the PC" |
 
-The command builds the workflow build first. While it runs it keeps the PC awake, and lets it sleep again when it ends, also when it is
+The command builds the workflow build first (the `play` flavour; `-Pworkflow.flavour=foss` takes the other). While it runs it keeps the PC awake, and lets it sleep again when it ends, also when it is
 stopped with Ctrl+C. It does not change any power setting: it asks the system to stay awake for as long as the rig itself lives.
 
 ### Replaying a run
@@ -181,6 +190,12 @@ The same command with one number, and with the device the first run had if it ma
 
 The summary of every run prints this line, ready to copy.
 
+### How long a run takes
+
+A run of the Commuter, five days and about 140 steps, takes 15 to 20 minutes on the phone size and 20 to 30 minutes on the small size
+or in slow mode, on a PC that runs three emulators at once. Thirty runs take about three hours. Most of the time goes into reading the
+screen after every step, so a faster PC gains little, and more emulators at once gain more.
+
 ## Reports
 
 Each run writes a folder `<out>/<persona>-<number>-a<android>-<size>/`:
@@ -188,7 +203,8 @@ Each run writes a folder `<out>/<persona>-<number>-a<android>-<size>/`:
 - `plan.txt`: the run number, the persona, the device, slow or not, the settings chosen, the podcasts, and every step.
 - `steps.txt`: every step as it happened, with the time it took.
 - for a failure: `failure.txt` (the rule that was broken and what the rig saw), `screen.png`, `state.json` (what the hook answered),
-  `server.txt` (what the app asked the server) and `logcat.txt`.
+  `server.txt` (what the app asked the server) and `logcat.txt`. A fault in looks has its own screenshot, `looks-1.png` and so on,
+  taken when it was seen.
 
 `<out>/summary.txt` lists all runs with pass or fail, the broken rule, the time taken and the command to replay.
 
@@ -211,6 +227,7 @@ In `local.properties` (which is not in git), or as environment variables:
 - From the SDK: `platform-tools`, `emulator`, `cmdline-tools` and the three system images above. The rig installs missing images with
   `sdkmanager`; the licences of the SDK have to be accepted once by hand (`sdkmanager --licenses`).
 - Hardware acceleration for the emulator, as for any emulator.
+- Memory: three emulators run at once and each takes about 3 GB. `--parallel 1` or `2` suits a smaller PC.
 - Nothing else: no Python, no other tool.
 
 ## When a rule fails
@@ -224,15 +241,18 @@ In `local.properties` (which is not in git), or as environment variables:
 
 ## Adding a persona
 
-A persona is one file in `workflow/src/main/kotlin/.../personas/`:
+A persona is one file in `workflow/src/main/kotlin/.../personas/`, such as `Commuter.kt`:
 
-1. Make a class that implements `Persona`: a name, and `plan(random)`, which returns the settings and the steps of the run. Draw every
-   choice from the `random` that is handed in and from nothing else, or the run cannot be replayed.
-2. Build the days from the steps that exist in `Steps.kt` ("play", "headset button", "mark played", "a night passes" and so on). A new
-   kind of step is a class with `words` (what the plan prints) and `run(rig)` (what it does on the device); when it changes what the
-   rules may expect, it says so to the model of the run (for example "the user deleted this download").
-3. Say which trouble may be mixed in and what has to happen at least once.
-4. Add it to the list in `Personas.kt`. `--personas <name>` then runs it.
+1. Make an object that implements `Persona`: a `name`, `podcasts(random)` (how many podcasts the server makes up for it) and
+   `plan(random, podcasts, days)`, which returns the steps of the run, the settings first. Draw every choice from the `random` that is
+   handed in and from nothing else, or the run cannot be replayed.
+2. Build the days from the steps that exist in `Steps.kt` ("play", "headset button", "mark played", "a night passes" and so on). A step
+   is planned before the run starts, so where it needs an episode it carries a number drawn for the plan and takes the episode at that
+   place of the list it finds.
+3. A new kind of step is a function in `Steps.kt` that returns a `Step`: its words for the plan, and what it does on the device. When
+   it changes what the rules may expect, it says so in the journal of the run (for example "the user deleted this download").
+4. Say which trouble may be mixed in and what has to happen at least once.
+5. Add it to the list in `Personas.kt`. `--personas <name>` then runs it.
 
 ## CI
 

@@ -82,6 +82,8 @@ Session 33 (2026-12-26) was a mop-up after the owner's test on Android 17: the w
 data, the emulators written down, a test that depended on timing, the Desktop Head Unit, and notifications that stay on the phone.
 Session 34 (2026-12-26) followed the owner's test on their phone: the podcast on a card of My Episodes in regular weight, the floating look of
 the mini player as a choice, and closing the player with a swipe to the left, with "Undo". The Git tag `before-floating-player` is the state before it.
+Session 35 (2026-12-26) corrected session 34 (it is the title on a card of My Episodes that is of regular weight) and built the first
+stage of the workflow tests: the rig, and the Commuter as the first persona. `docs/WORKFLOW_TESTS.md` has the whole of it.
 Next: the owner's second look on their phone, testers with real cars (`docs/TESTING_ANDROID_AUTO.md`), the Cast test on real devices, then the gaps
 in `PARITY.md`. Fix bugs only with the owner's approval.
 
@@ -213,6 +215,39 @@ None open. All P1 findings of the audit are fixed, and so are the P2 findings li
 
 **What the user sees** (spec §0.1). Feed: every episode the podcast has. Downloads: what is on the phone and what is coming next. My Episodes: what the user
 is going to listen to, in order. Up next: what the player plays after the current episode, in the right panel.
+
+Added on 2026-12-26 (session 35, the workflow tests), with what to keep. `docs/WORKFLOW_TESTS.md` says how a run works:
+
+- **The rig is a program for the PC** (`workflow/`, a Gradle module of its own in Kotlin). It is no part of the app. It plays through
+  several days of one kind of user on an emulator, with random settings and trouble, and checks ten rules after every step.
+- **The workflow build** is the build type `workflow` of the app: a debug build with the app ID `com.wittrplayer.app.workflow`. Never give
+  it to anyone, and never point the rig at another app ID.
+- **One hook, and it only reads.** `app/src/workflow/.../RigHook.kt` answers `ping`, `ui` and `state` over a socket on the device
+  (127.0.0.1 by number: on Android 8 "the loopback address" is the IPv6 one, where adb does not look). It is in the workflow build only.
+  Do not let it change anything in the app, and add no second hook without the owner: the rig acts from outside, as a user or Android would.
+- **Everything random comes from the run number and the name of the persona.** A new random choice in a persona or a step must be drawn
+  from the `Random` that is handed in, at the time the plan is made. A choice made during the run (`System.currentTimeMillis`, a hash
+  code, the order of a `HashSet`) breaks replays. Adding or removing a draw changes every run number after it, so say so when you do.
+- **A fault in a run is the rig's until a replay says otherwise.** Fix the rig's own faults. A fault of the app goes to the owner with
+  its run number; do not fix it and do not work around it in the rig.
+- **No report may name this PC.** What the emulator prints has folder paths in it and goes to a temporary file, not to the reports.
+- **The first start goes through the welcome with the network off**, because the app subscribes to its starter podcast, a real one, when
+  the welcome ends and there is no podcast yet. The rig's emulators also start with a DNS server that does not answer.
+- **The headset button is the key `KEYCODE_HEADSETHOOK`** (`input keyevent 79`). `cmd media_session dispatch` sends the key from a caller
+  without a package name, and Media3 throws on that ("packageName should be nonempty"): a crash that no headset causes.
+- **CI** builds the rig and plays one short run on every push (`workflow-check` in `ci.yml`), and CodeQL compiles the rig too. The long
+  runs are started by hand.
+- **A fault in looks does not stop a run.** The rig notes it once, with a screenshot, and goes on, so that one broken word does not hide
+  what comes after it. The run still counts as failed.
+- **Run the rig alone.** Three emulators and a Gradle build together use up the memory of a PC with 32 GB, and Windows then ends
+  whichever it likes. Stop the Gradle daemons before a long run, and run the other checks before or after it.
+- **A list that still moves swallows the tap.** The rig waits until the scroll position stands still before it taps. On a loaded PC a
+  call rings late and a dialog opens late: wait for the thing itself, never for a fixed time.
+- **Faults of the app that the first trial found, waiting for the owner's decision** (not fixed, and the rig does not work around them):
+  1. On the small screen (320 dp wide) the mini player breaks the episode title in the middle of a word, at every text size. Every run
+     on the small size fails on it until it is fixed.
+  2. On the small screen at 150% text size the "Subscribe" button of the preview in Add podcast is below the screen, and the screen
+     does not scroll (run 10).
 
 Added on 2026-12-26 (session 34, the floating mini player and closing the player), with the behaviour to keep. Spec §7.6 has the whole of it:
 
@@ -991,6 +1026,7 @@ Bash needs `JAVA_HOME` set first, to Android Studio's own Java: the `jbr` folder
 ./gradlew connectedAndroidTest   # instrumented tests (needs device/emulator)
 ./gradlew lint                   # lint check, must pass
 ./gradlew assembleRelease        # release with R8, unsigned
+./gradlew :workflow:run --args="--runs 1-30 --personas commuter"   # workflow tests, see docs/WORKFLOW_TESTS.md
 ```
 
 **Before any build goes to the owner or to testers**: install it clean, import the owner's real OPML file through the welcome, and report every podcast in
@@ -1012,6 +1048,9 @@ WITTRPLAYER_SPEC.md                ← Full specification. Read §-numbered sect
 CLAUDE.md                          ← This file. Update "Current Build Phase" each session.
 app/src/main/java/com/wittrplayer/app/ ← All Kotlin source, except:
 app/src/play/, app/src/foss/       ← Google Cast, and its empty replacement
+app/src/workflow/                  ← The hook of the workflow tests. In the workflow build only
+workflow/                          ← The rig of the workflow tests, a program for the PC
+docs/WORKFLOW_TESTS.md             ← How the workflow tests work, and how to add a persona
 app/src/main/res/                  ← Resources (XML widgets, values)
 app/build.gradle.kts               ← App-level build config
 build.gradle.kts                   ← Root build config
