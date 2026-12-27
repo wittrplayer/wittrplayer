@@ -238,7 +238,7 @@ object Rules {
     fun playing(run: Run, after: AppState?) {
         val playing = run.device.playing()
         val expected = run.journal.expectPlaying
-        if (playing.isPlaying) run.world.hasPlayedSinceStart = true
+        if (playing.isPlaying) run.world.playedAs = run.device.pid()
         if (run.world.isInCall && playing.isPlaying) run.fail("Playing", "The app plays during a phone call")
         else if (expected != null && playing.isPlaying != expected) {
             run.fail("Playing", if (expected) "The app should be playing and is not" else "The app should not be playing and is")

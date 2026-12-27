@@ -248,6 +248,14 @@ Added on 2026-12-26 (session 35, the workflow tests), with what to keep. `docs/W
      on the small size fails on it until it is fixed.
   2. On the small screen at 150% text size the "Subscribe" button of the preview in Add podcast is below the screen, and the screen
      does not scroll (run 10).
+  3. On a screen 320 dp wide with the Cast button in the top bar (the play build, on a device with Google Play services), the title
+     "Downloads" breaks as "Download" and "s" at text sizes of 130% and more. The device test `LargeTextTest` finds it on the Android 17
+     emulator and fails there; on Android 8 and 11, which have no Google Play services, it passes.
+  Seen twice and not confirmed: a headset that disconnects in the instant in which the next episode starts by itself did not pause it
+  (runs 8 and 12 of the second trial, before the rig learnt to wait for the true end of an episode).
+- **The app marks an episode as played a few seconds before its end.** A step that lets an episode finish waits for the player, not for
+  the database. And a headset button reaches the app only after it has played since its process started, so the rig expects nothing of
+  the button before that.
 
 Added on 2026-12-26 (session 34, the floating mini player and closing the player), with the behaviour to keep. Spec §7.6 has the whole of it:
 

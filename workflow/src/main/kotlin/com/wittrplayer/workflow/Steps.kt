@@ -105,6 +105,8 @@ object Steps {
         openSettings()
         tap(title)
         tap(label)
+        // A tap while the list of choices is still opening is lost: the list then stays open, and gets the tap again
+        if (!waitUntil(3) { !screen().hasDialog }) tap(label)
         world.general[key] = value
         checkShown(title, label)
     }
@@ -175,8 +177,9 @@ object Steps {
     }
 
     fun call() = Step("A phone call comes in, is taken, and ends") {
-        val was = device.playing().isPlaying
+        // Asked three times: between one episode and the next there is a moment in which nothing plays
         val episode = stateNow()?.current
+        val was = (0 until 3).any { device.playing().isPlaying.also { isPlaying -> if (!isPlaying) Thread.sleep(1000) } }
         device.callComes()
         world.isInCall = true
         // Android takes the sound away when the ringing starts, which is a moment after the call arrives
@@ -334,14 +337,16 @@ object Steps {
         val state = stateNow()
         val episode = state?.current?.let { state.byId[it] }
         device.headsetButton()
-        Thread.sleep(2500)
+        // A slow device takes a few seconds to start; the answer is what it comes to, not what it is after a fixed time
+        waitUntil(8) { device.playing().isPlaying != was.isPlaying }
+        Thread.sleep(1000)
         if (!was.exists || episode == null) { note("Nothing is in the player"); return@Step }
         val isNearEnd = episode.duration - was.position < 12_000
         val needsNet = !episode.isDownloaded && world.net != Net.WIFI
         // An episode that is finished, with nothing after it, is no longer in the player for the user: the mini player is gone
         val isOver = !was.isPlaying && episode.playState == "PLAYED"
         // Before the app has played anything since it started, Android does not send it the button
-        val isUnheard = !was.isPlaying && !world.hasPlayedSinceStart
+        val isUnheard = !was.isPlaying && world.playedAs != device.pid()
         journal.expectPlaying = if (isNearEnd || needsNet || world.isInCall || isOver || isUnheard) null else !was.isPlaying
         note(if (was.isPlaying) "It was playing" else "It was paused")
     }
@@ -389,6 +394,9 @@ object Steps {
         }
         // The rest plays out
         waitUntil(100) { stateNow().let { it?.current != episode.id || it.byId[episode.id]?.playState == "PLAYED" } }
+        // The app marks an episode as played a few seconds before its end. It has finished when another one is in the player, or
+        // nothing plays any more, or the place is back near the start
+        waitUntil(20) { stateNow()?.current != episode.id || device.playing().let { !it.isPlaying || it.position < episode.duration - 15_000 } }
         Thread.sleep(2500)
         val next = stateNow()?.let { s -> s.current?.let { s.byId[it] } }
         note("Then: ${if (next == null || next.id == episode.id) "nothing follows" else "$next"}, ${if (device.playing().isPlaying) "playing" else "not playing"}")

@@ -42,8 +42,9 @@ class World {
     val streamConfirmed = HashSet<Long>()
     /** When the user last asked for new episodes by hand, in the time of the run. Such an update may go on for a while. */
     var updatedByHandAt = Long.MIN_VALUE
-    /** A headset button reaches the app only after it has played since it started (there is no media button receiver, by choice) */
-    var hasPlayedSinceStart = false
+    /** A headset button reaches the app only after it has played since it started (there is no media button receiver, by choice).
+     *  This is the process that last played */
+    var playedAs: String? = null
     /** When a download was first seen waiting although nothing stood in its way, in the time of the PC. */
     val waitingSince = HashMap<Long, Long>()
 }
