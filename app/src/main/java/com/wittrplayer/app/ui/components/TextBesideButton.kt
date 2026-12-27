@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 /**
@@ -29,6 +30,33 @@ fun TextBesideButton(modifier: Modifier = Modifier, button: @Composable () -> Un
             } else {
                 placedWords.placeRelative(0, 0)
                 placedAction.placeRelative(constraints.maxWidth - placedAction.width, height - placedAction.height)
+            }
+        }
+    }
+}
+
+/**
+ * Two buttons that share a row, each half of it. With large text on a narrow phone a label no longer fits in half the row, and broke
+ * in the middle of a word: then the buttons stand below each other, each as wide as the row, the second one on top because it is the
+ * one that goes on. Their labels should have `softWrap = false`.
+ */
+@Composable
+fun TwoButtons(modifier: Modifier = Modifier, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    Layout(content = { Box(propagateMinConstraints = true) { first() }; Box(propagateMinConstraints = true) { second() } }, modifier = modifier) { (one, two), constraints ->
+        val gap = 12.dp.roundToPx()
+        val half = (constraints.maxWidth - gap) / 2
+        val beside = one.maxIntrinsicWidth(constraints.maxHeight) <= half && two.maxIntrinsicWidth(constraints.maxHeight) <= half
+        val width = if (beside) half else constraints.maxWidth
+        val placedOne = one.measure(Constraints(minWidth = width, maxWidth = width))
+        val placedTwo = two.measure(Constraints(minWidth = width, maxWidth = width))
+        val height = if (beside) maxOf(placedOne.height, placedTwo.height) else placedOne.height + 8.dp.roundToPx() + placedTwo.height
+        layout(constraints.maxWidth, height) {
+            if (beside) {
+                placedOne.placeRelative(0, (height - placedOne.height) / 2)
+                placedTwo.placeRelative(half + gap, (height - placedTwo.height) / 2)
+            } else {
+                placedTwo.placeRelative(0, 0)
+                placedOne.placeRelative(0, height - placedOne.height)
             }
         }
     }

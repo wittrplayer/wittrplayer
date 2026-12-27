@@ -7,6 +7,8 @@ import com.wittrplayer.app.data.network.PrivateFeed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,7 +64,9 @@ import coil3.compose.AsyncImage
 import com.wittrplayer.app.ui.frame.AppBar
 import com.wittrplayer.app.data.parser.HtmlText
 import com.wittrplayer.app.service.SubscribeRequests
-import com.wittrplayer.app.ui.navigation.Screen
+import com.wittrplayer.app.ui.navigation.Screen
+
+import com.wittrplayer.app.ui.components.TwoButtons
 import com.wittrplayer.app.ui.frame.clearOfPlayer
 
 /**
@@ -126,164 +130,10 @@ fun AddFeedScreen(
             AppBar("Add Podcast", onBack = { navController.popBackStack() })
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .padding(innerPadding)
-                .clearOfPlayer()   // nothing scrolls here, so the screen ends above the floating mini player
-                .padding(vertical = CARD_GAP / 2)
-                .fillMaxSize()
-        ) {
-            SectionCard {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(
-                text = "Enter the address of a podcast, or a link to it in Apple Podcasts",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            OutlinedTextField(
-                value = viewModel.urlInput,
-                onValueChange = viewModel::onUrlChange,
-                label = { Text("Podcast address") },
-                placeholder = { Text("https://example.com/podcast.rss") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Go
-                ),
-                keyboardActions = KeyboardActions(
-                    onGo = { viewModel.fetchPreview() }
-                ),
-                isError = uiState is AddFeedUiState.Error,
-                supportingText = when {
-                    uiState is AddFeedUiState.Error -> { { Text((uiState as AddFeedUiState.Error).message) } }
-                    viewModel.outsideLinkTarget != null -> {
-                        { Text("This link came from another app or a web page. It leads to ${viewModel.outsideLinkTarget}. Tap Fetch Preview to load it.") }
-                    }
-                    else -> null
-                }
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Button(
-                onClick = viewModel::fetchPreview,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = uiState !is AddFeedUiState.Loading
-            ) {
-                if (uiState is AddFeedUiState.Loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Fetch Preview")
-                }
-            }
-
-            }
-            }
-
-            // Preview card shown once feed is fetched
-            if (uiState is AddFeedUiState.Preview) {
-                val preview = uiState as AddFeedUiState.Preview
-                val feed = preview.preview.feed
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_GAP, vertical = CARD_GAP / 2),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), shape = CARD_SHAPE
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Artwork
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (feed.imageUrl != null) {
-                                    AsyncImage(
-                                        model = feed.imageUrl,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Podcasts,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = feed.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    maxLines = 2
-                                )
-                                if (feed.author.isNotEmpty()) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = feed.author,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        val description = remember(feed.description) { HtmlText.plain(feed.description) }
-                        if (description.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3
-                            )
-                        }
-
-                        if (PrivateFeed.isUnprotected(feed.url)) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(PrivateFeed.UNPROTECTED_WARNING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                        }
-
-                        if (preview.isSubscribed) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("You already follow this podcast.", style = MaterialTheme.typography.bodyMedium)
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        Row {
-                            OutlinedButton(
-                                onClick = viewModel::reset,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Cancel")
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Button(
-                                onClick = viewModel::confirmSubscribe,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (preview.isSubscribed) "Open" else "Subscribe")
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        AddFeedContent(
+            Modifier.padding(innerPadding), viewModel.urlInput, viewModel::onUrlChange, uiState, viewModel.outsideLinkTarget,
+            viewModel::fetchPreview, viewModel::reset, viewModel::confirmSubscribe
+        )
     }
 
     // Category picker dialog — driven by local state (not StateFlow) for reliable rendering.
@@ -378,5 +228,161 @@ fun AddFeedScreen(
                 TextButton(onClick = { viewModel.skipCategory() }) { Text("Skip") }
             }
         )
+    }
+}
+
+/** The address, and the preview of what it leads to. It scrolls: with large text the preview is taller than a small phone. */
+@Composable
+internal fun AddFeedContent(
+    modifier: Modifier, urlInput: String, onUrlChange: (String) -> Unit, uiState: AddFeedUiState, outsideLinkTarget: String?,
+    onFetch: () -> Unit, onReset: () -> Unit, onSubscribe: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            // With large text, on a small phone or one on its side, the preview and its buttons are taller than the screen
+            .verticalScroll(rememberScrollState())
+            .clearOfPlayer()
+            .padding(vertical = CARD_GAP / 2)
+    ) {
+        SectionCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(
+            text = "Enter the address of a podcast, or a link to it in Apple Podcasts",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = urlInput,
+            onValueChange = onUrlChange,
+            label = { Text("Podcast address") },
+            placeholder = { Text("https://example.com/podcast.rss") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Go
+            ),
+            keyboardActions = KeyboardActions(
+                onGo = { onFetch() }
+            ),
+            isError = uiState is AddFeedUiState.Error,
+            supportingText = when {
+                uiState is AddFeedUiState.Error -> { { Text((uiState as AddFeedUiState.Error).message) } }
+                outsideLinkTarget != null -> {
+                    { Text("This link came from another app or a web page. It leads to ${outsideLinkTarget}. Tap Fetch Preview to load it.") }
+                }
+                else -> null
+            }
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Button(
+            onClick = onFetch,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = uiState !is AddFeedUiState.Loading
+        ) {
+            if (uiState is AddFeedUiState.Loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Fetch Preview")
+            }
+        }
+
+        }
+        }
+
+        // Preview card shown once feed is fetched
+        if (uiState is AddFeedUiState.Preview) {
+            val preview = uiState as AddFeedUiState.Preview
+            val feed = preview.preview.feed
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_GAP, vertical = CARD_GAP / 2),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), shape = CARD_SHAPE
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Artwork
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (feed.imageUrl != null) {
+                                AsyncImage(
+                                    model = feed.imageUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Podcasts,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = feed.title,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                maxLines = 2
+                            )
+                            if (feed.author.isNotEmpty()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = feed.author,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    val description = remember(feed.description) { HtmlText.plain(feed.description) }
+                    if (description.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3
+                        )
+                    }
+
+                    if (PrivateFeed.isUnprotected(feed.url)) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(PrivateFeed.UNPROTECTED_WARNING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
+
+                    if (preview.isSubscribed) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("You already follow this podcast.", style = MaterialTheme.typography.bodyMedium)
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    TwoButtons(
+                        first = { OutlinedButton(onClick = onReset) { Text("Cancel", softWrap = false) } },
+                        second = { Button(onClick = onSubscribe) { Text(if (preview.isSubscribed) "Open" else "Subscribe", softWrap = false) } }
+                    )
+                }
+            }
+        }
     }
 }
