@@ -74,7 +74,7 @@ jobs:
       # Java that the step above set up.
       - name: Build
         run: >
-          bash ./gradlew assemblePlayDebug --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks
+          bash ./gradlew assemblePlayDebug :workflow:classes --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks
           -Dorg.gradle.java.home="$JAVA_HOME"
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
