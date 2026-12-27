@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.backup
 
+import com.wittrplayer.app.ui.keep
 import com.wittrplayer.app.data.backup.readAtMost
 import android.content.Context
 import android.net.Uri
@@ -192,7 +193,7 @@ class BackupViewModel @Inject constructor(
     }
 
     fun setAutoBackupOn(isOn: Boolean) {
-        viewModelScope.launch {
+        keep {
             dataStore.edit { it[AppSettings.AUTO_BACKUP_ENABLED] = isOn }
             backupScheduler.schedule()
         }

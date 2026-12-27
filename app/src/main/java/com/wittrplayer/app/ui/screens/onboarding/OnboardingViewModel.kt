@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.onboarding
 
+import com.wittrplayer.app.ui.keep
 import android.net.Uri
 import android.os.Build
 import androidx.datastore.core.DataStore
@@ -52,7 +53,7 @@ class OnboardingViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun goTo(step: OnboardingStep) {
-        viewModelScope.launch { dataStore.edit { it[AppSettings.ONBOARDING_STEP] = step.name } }
+        keep { dataStore.edit { it[AppSettings.ONBOARDING_STEP] = step.name } }
     }
 
     val isWifiOnly: StateFlow<Boolean> = dataStore.data.map { it.downloadOnWifiOnly }
@@ -65,7 +66,7 @@ class OnboardingViewModel @Inject constructor(
     val import: StateFlow<ImportState> = _import
 
     fun setWifiOnly(isOn: Boolean) {
-        viewModelScope.launch { dataStore.edit { it[AppSettings.DOWNLOAD_ON_WIFI_ONLY] = isOn } }
+        keep { dataStore.edit { it[AppSettings.DOWNLOAD_ON_WIFI_ONLY] = isOn } }
     }
 
     fun importOpml(uri: Uri) {

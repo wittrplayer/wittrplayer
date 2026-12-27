@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.startup
 
+import com.wittrplayer.app.ui.keep
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,7 +59,7 @@ class BackupNoticesViewModel @Inject constructor(
     }
 
     fun updateProblemRead() {
-        viewModelScope.launch { dataStore.edit { it.remove(AppSettings.UPDATE_BACKUP_PROBLEM) } }
+        keep { dataStore.edit { it.remove(AppSettings.UPDATE_BACKUP_PROBLEM) } }
     }
 }
 

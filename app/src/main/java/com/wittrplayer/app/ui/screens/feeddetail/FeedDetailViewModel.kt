@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.feeddetail
 
+import com.wittrplayer.app.ui.keep
 import kotlinx.coroutines.NonCancellable
 import com.wittrplayer.app.ui.components.UndoMessages
 import androidx.datastore.core.DataStore
@@ -193,12 +194,12 @@ class FeedDetailViewModel @Inject constructor(
 
     /** What this list shows, remembered with the podcast. Null shows every episode. Nothing else changes. */
     fun filterBy(filter: EpisodeFilter?) {
-        viewModelScope.launch { feedRepository.setEpisodeFilter(feedId, filter) }
+        keep { feedRepository.setEpisodeFilter(feedId, filter) }
     }
 
     /** Only changes this list. What is playing, Up next and My Episodes stay as they are. */
     fun sortBy(order: EpisodeSortOrder) {
-        viewModelScope.launch { feedRepository.setEpisodeSortOrder(feedId, order) }
+        keep { feedRepository.setEpisodeSortOrder(feedId, order) }
     }
 
     /** Mark every episode in this feed as played. */
@@ -217,7 +218,7 @@ class FeedDetailViewModel @Inject constructor(
      *  A lower "Downloads to keep per podcast" is only stored here. The next feed update applies it, so a mistaken
      *  choice can still be corrected before anything is deleted. */
     fun updateFeedProperties(feed: FeedEntity) {
-        viewModelScope.launch {
+        keep {   // a setting of the podcast is stored also when its screen closes at once
             val existing = feedRepository.getFeedById(feedId)
             // If switching TO MANUAL — cancel all in-flight downloads for this feed.
             // MANUAL = the user owns all download decisions; no automated activity should continue.

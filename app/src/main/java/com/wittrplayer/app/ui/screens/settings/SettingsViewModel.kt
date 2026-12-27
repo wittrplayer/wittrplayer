@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.settings
 
+import com.wittrplayer.app.ui.keep
 import com.wittrplayer.app.data.settings.AppColour
 import com.wittrplayer.app.data.settings.appColour
 import kotlinx.coroutines.NonCancellable
@@ -237,14 +238,14 @@ class SettingsViewModel @Inject constructor(
 
     /** Waits for the new value to be stored, so the schedule is never built from the old one. */
     private fun setAndReschedule(block: (MutablePreferences) -> Unit) {
-        viewModelScope.launch {
+        keep {
             dataStore.edit(block)
             feedUpdateScheduler.applySettings()
         }
     }
 
     private fun set(block: (MutablePreferences) -> Unit) {
-        viewModelScope.launch { dataStore.edit(block) }
+        keep { dataStore.edit(block) }   // also when the user leaves Settings at once
     }
 }
 
