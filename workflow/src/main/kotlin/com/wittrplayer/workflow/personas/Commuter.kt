@@ -80,6 +80,7 @@ object Commuter : Persona {
         val moveDay = if (chance(40)) random.nextInt(count_) else -1
         val fullDay = if (chance(40)) random.nextInt(count_) else -1
 
+        val week = mutableListOf<MutableList<Step>>()
         for (day in 0 until count_) {
             val today = mutableListOf<Step>()
             val fresh = List(1 + random.nextInt(4)) { number() }
@@ -159,6 +160,18 @@ object Commuter : Persona {
                     else -> today.add(at, Steps.headsetButton())
                 }
             }
+            week += today
+        }
+        // Added after the first trial, and drawn last, so that the runs of before keep their numbers: every draw above is as it was.
+        // On one day the headset goes just as the next episode starts, and in about a third of the runs the storage fills up
+        // completely once, in the evening
+        val gapDay = random.nextInt(count_)
+        val completelyFullDay = if (chance(35)) random.nextInt(count_) else -1
+        week.forEachIndexed { day, today ->
+            if (day == gapDay) today.indexOfFirst { it.words == "At work: the headset disconnects" }.takeIf { it >= 0 }
+                ?.let { today.add(it, Steps.headsetGoesAsNextStarts()) }
+            if (day == completelyFullDay) today.indexOfFirst { it.words == "Home again: Wi-Fi" }.takeIf { it >= 0 }
+                ?.let { today.add(it + 1, Steps.storageCompletelyFull()) }
             steps += today
         }
         if (fullDay == count_ - 1) steps += Steps.storage(isFull = false)

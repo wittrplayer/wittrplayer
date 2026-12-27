@@ -104,6 +104,8 @@ Mixed in at random, each one a step of its own:
 | A day or a week passes | The clock moves forward |
 | A feed fails, hangs or moves | The fake server does it |
 | Storage is nearly full | Two large files fill the storage of the emulator until about 30 MB is free as the app sees it, which is less than the app's minimum, and are removed later. The first file leaves room to spare and the second is measured, because storage that is full to the last byte is another fault, one the app cannot survive: its database can no longer be written |
+| Storage is completely full | The app is closed, the storage is filled to the last byte (as root where the image has it), and the app is opened: it has to say that the storage is full. Then the space is freed and the app is opened again. In about a third of the runs |
+| The headset goes between two episodes | The signal is sent several times around the end of an episode. Nothing may play afterwards |
 | A phone call takes the audio | The emulator rings, the call is taken and ended |
 | A headset connects or disconnects | The signals that Android sends for it, and the headset's button as the key a wired headset sends (`input keyevent 79`). After the app has started anew, the rig expects nothing of the button until something has played: Android sends the button only to an app that has played, and the app has no media button receiver, by choice |
 | The screen rotates | Android's rotation setting |

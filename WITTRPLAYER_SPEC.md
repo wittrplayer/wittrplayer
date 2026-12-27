@@ -2059,7 +2059,8 @@ Notes:
 - Duck on notification sounds (reduce volume, don't pause) — configurable; "Pause on Notification" option available
 - Pause on incoming call
 - Resume after call ends (configurable)
-- Pause when headphones disconnected (configurable)
+- Pause when headphones disconnected (configurable). It holds at every moment: also between two episodes and while an episode is
+  looked up and loaded, when nothing plays yet. What is on its way then arrives paused (`NoisyHold`)
 - **Resume on headphone reconnect** (configurable): when wired headphones are reconnected, auto-resume after a configurable delay (0 = disabled, or 1–30 seconds)
 - **Resume on Bluetooth reconnect** (configurable): when a Bluetooth device reconnects, auto-resume after configurable delay (default 5 seconds; accounts for Bluetooth handshake time)
 
@@ -2130,6 +2131,8 @@ The player must never crash silently. For every failure type there is a defined 
     that does not scroll ends above it. A new screen needs the same
 - Both looks have both sizes, the same content and the progress line
 - A message such as "Undo" stands above the player in both looks, never behind it
+- The title goes on at the next line only between two words. A word that is too long for the line ends with an ellipsis: on a phone
+  of 320dp the large player leaves the title the width of one short word (`WholeWordText`)
 - Two sizes, in Settings > Interface > Mini player. Large (the default, 96dp): artwork of 66dp, a title of two lines, skip back, play/pause and skip
   forward. Small (64dp): artwork of 44dp, a title of one line, play/pause and skip forward. Both grow with the text size of the phone
 - Both show the progress and how many minutes are left
@@ -2355,6 +2358,10 @@ See Episode Identity & Deduplication Strategy in §5.1. A duplicate updates the 
 never creates a new record.
 
 #### Storage Management
+
+- With the storage of the phone full (less than 2 MB free when the app starts) the app starts and shows one message: "Your phone's
+  storage is full. Free some space, then open WittrPlayer again." Nothing else of the app runs and nothing is written, so what was
+  saved stays as it is. Leaving the message ends the app, and the next start looks again (`StorageCheck`)
 
 - Default folder: app-specific external storage
 - User can change folder via folder picker

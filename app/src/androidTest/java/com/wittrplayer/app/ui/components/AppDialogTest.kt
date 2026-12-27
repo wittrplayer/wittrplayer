@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -71,6 +73,16 @@ class AppDialogTest {
                             }
                         }
                     )
+                    // As the choices of a setting: a text that scrolls by itself, inside the dialog that scrolls
+                    3 -> AppDialog(
+                        onDismissRequest = {}, title = { Text("Text size") },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                repeat(12) { Row { RadioButton(selected = it == 2, onClick = { events += "choice $it" }); Text("Choice $it") } }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { events += "done" }) { Text("Done") } }
+                    )
                     // A notice: nothing but text, and its last sentence says what to do
                     else -> AppDialog(
                         onDismissRequest = {}, title = { Text("Backups") },
@@ -86,16 +98,16 @@ class AppDialogTest {
     @Test
     fun everythingInADialogCanBeReached_alsoWhenItIsTallerThanItsWindow() {
         show()
-        val buttons = listOf(listOf("Add", "Skip"), listOf("Remove, keep protected", "Remove anyway", "Cancel"), listOf("Choose a folder", "Not now"))
-        val answers = listOf(listOf("add", "skip"), listOf("keep", "anyway", "cancel"), listOf("choose", "later"))
-        for (scale in listOf(1f, 2f, 3f, 4f)) for (one in 0..2) {
+        val buttons = listOf(listOf("Add", "Skip"), listOf("Remove, keep protected", "Remove anyway", "Cancel"), listOf("Choose a folder", "Not now"), listOf("Choice 11", "Done"))
+        val answers = listOf(listOf("add", "skip"), listOf("keep", "anyway", "cancel"), listOf("choose", "later"), listOf("done"))
+        for (scale in listOf(1f, 2f, 3f, 4f)) for (one in 0..3) {
             fontScale = scale; kind = one
             compose.waitForIdle()
             val where = "${(scale * 100).toInt()}% dialog $one"
             assertEquals("$where: out of reach", emptyList<String>(), compose.unreachable())
             events.clear()
             for (button in buttons[one]) compose.onNodeWithText(button).performScrollTo().assertIsDisplayed().performClick()
-            assertEquals(where, answers[one], events)
+            assertEquals(where, answers[one], events.filterNot { it.startsWith("choice") })
             if (one == 0) compose.onNodeWithText("Name").performScrollTo().assertIsDisplayed()
             // The end of a long text can be read
             if (one == 2) compose.onNodeWithText("Then choose Use this folder.", substring = true).performScrollTo().assertIsDisplayed()

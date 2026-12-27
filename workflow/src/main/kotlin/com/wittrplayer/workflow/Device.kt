@@ -211,6 +211,29 @@ class Device(val serial: String, private val sdk: Sdk) {
 
     fun freeStorage() { sh("rm -f ${FILL}1 ${FILL}2") }
 
+    /**
+     * Fills the storage to the last byte, in a third file. As root where the image has it: on Android 8 the shell may not use the
+     * last part of the storage, which an app can.
+     */
+    fun fillCompletely() {
+        val fill = "dd if=/dev/zero of=${FILL}3 bs=1048576 2>/dev/null; dd if=/dev/zero of=${FILL}4 bs=4096 2>/dev/null; true"
+        sh("su 0 sh -c '$fill' 2>/dev/null || sh -c '$fill'", seconds = 600)
+    }
+
+    fun freeCompletely() { sh("su 0 rm -f ${FILL}3 ${FILL}4 2>/dev/null; rm -f ${FILL}3 ${FILL}4 2>/dev/null; true") }
+
+    /** Ends the app as Android does with one that the user closed and that it needs the memory of. Nothing of it runs afterwards. */
+    fun stopApp() { sh("am force-stop $PACKAGE") }
+
+    /** The texts on screen as Android itself reports them, for when the app's own hook is not to be asked. */
+    fun textsOnScreen(): String = sh("uiautomator dump /dev/tty 2>/dev/null", seconds = 40)
+
+    /** The headset goes, [times] over a second or more: each signal takes the phone a moment to send. */
+    fun noisy(times: Int) {
+        sh("for i in ${(1..times).joinToString(" ")}; do am broadcast -a android.media.AUDIO_BECOMING_NOISY >/dev/null; done", seconds = 60)
+        sh("am broadcast -a android.intent.action.HEADSET_PLUG --ei state 0 --es name wf --ei microphone 1 >/dev/null")
+    }
+
     /** Keeps the processor busy, and makes the connection a slow mobile one. */
     fun slow(isSlow: Boolean) {
         sh("pkill -f wfbusy; true")

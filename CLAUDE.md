@@ -84,6 +84,9 @@ Session 34 (2026-12-26) followed the owner's test on their phone: the podcast on
 the mini player as a choice, and closing the player with a swipe to the left, with "Undo". The Git tag `before-floating-player` is the state before it.
 Session 35 (2026-12-26) corrected session 34 (it is the title on a card of My Episodes that is of regular weight) and built the first
 stage of the workflow tests: the rig, and the Commuter as the first persona. `docs/WORKFLOW_TESTS.md` has the whole of it.
+Session 36 (2026-12-27) fixed what the workflow tests found: titles that broke inside a word, things out of reach on a small screen
+with large text, the start with a full storage, and three faults of timing (a headset between two episodes, Rewind on a finished
+episode, a setting lost when its screen closed).
 Next: the owner's second look on their phone, testers with real cars (`docs/TESTING_ANDROID_AUTO.md`), the Cast test on real devices, then the gaps
 in `PARITY.md`. Fix bugs only with the owner's approval.
 
@@ -216,6 +219,38 @@ None open. All P1 findings of the audit are fixed, and so are the P2 findings li
 **What the user sees** (spec §0.1). Feed: every episode the podcast has. Downloads: what is on the phone and what is coming next. My Episodes: what the user
 is going to listen to, in order. Up next: what the player plays after the current episode, in the right panel.
 
+Added on 2026-12-27 (session 36, the faults that the workflow tests found), with the behaviour to keep:
+
+- **A title breaks only between two words** in the mini player (`WholeWordText`) and in the bar of a screen (`MiddleText` with
+  `wholeWords`). A word that is too long for the line ends with an ellipsis. The title of a screen first gets smaller, down to 70%
+  (`TITLE_SHRINKS_TO`), so that "Downloads" stays whole beside Cast, Up next and a menu on a phone of 320dp. `NarrowTitlesTest` holds
+  it at 320dp up to 200%. Elsewhere `MiddleText` is as it was: on a card a long word still goes on at the next line.
+- **Every dialog is `AppDialog`**, never Material's `AlertDialog`: that one cuts off what does not fit in a low window (a text field,
+  the last buttons, the end of a text) and nothing scrolls. In `AppDialog` the text scrolls between the title and the buttons, and
+  where they leave it less than two fifths of the window the whole dialog scrolls. A list in its text needs `heightIn(max = ...)`.
+  Two buttons go into `dismissButton` one after the other, not in a `Row`: the dialog puts them below each other when they do not fit.
+- **Whatever a user must reach scrolls.** Add podcast scrolls, the buttons at the bottom of a panel scroll in at most half of the
+  window (`PanelFooter`), and two buttons side by side stand below each other when a label does not fit (`TwoButtons`). The device
+  tests have `unreachable()` beside `brokenWords()`: use both for a new screen or dialog, at 200% and in a low window.
+- **With the storage full the app starts and only says so** (`StorageCheck`, less than 2 MB free; `StorageFullScreen`).
+  `WittrPlayerApp.onCreate` returns before it starts anything, the activity shows the message and ends the app when the user leaves it,
+  so that the next start looks again. Nothing is written in that state. WorkManager has a handler for a database that cannot be
+  opened; without it WorkManager ends the app. Not covered: the storage filling up while the app runs.
+- **"Pause when headphones are disconnected" holds while nothing plays yet** (`NoisyHold`). The player pauses only what plays, and a
+  load that was on its way ended in "play" whatever happened meanwhile. `load()` and `resume()` ask `noisyHold.holds`. Every way in
+  which the user asks for something calls `userAsked()` first (`handleAction`, the callbacks of `SessionPlayer`); a new way to start
+  playing must do the same, or a headset that went a minute ago keeps it paused.
+- **Seeking goes through `PlaybackService.seekTo`**, also from `SessionPlayer` (`onSeek`). A finished episode with nothing after it
+  stays in the player, and "Delete played episodes" has removed its file by then: it is loaded again at that place, paused and not
+  fetched. The player is stopped first, because one that has ended still counts as prepared and would fetch the stream at once.
+  `SessionPlayer` offers seeking for an episode that is loaded and not opened; the player alone does not.
+- **A choice of the user is stored with `keep { }`**, not with `viewModelScope.launch { }`: a write that belongs to the screen is
+  cancelled with it, and DataStore refuses a write whose caller is gone (`KeptChoiceTest` shows both). It covers the general settings,
+  a podcast's own settings and the welcome. Other actions on a screen (mark as played, delete) are as they were.
+- **The app logs through `AppLog` only**: `AppLogTest` fails on a `Log.` call anywhere else.
+- **The rig** fills the storage completely in about a third of the runs, and pulls the headset out as the next episode starts once in
+  every run. Both were drawn after everything else, so the runs of before keep their numbers.
+
 Added on 2026-12-26 (session 35, the workflow tests), with what to keep. `docs/WORKFLOW_TESTS.md` says how a run works:
 
 - **The rig is a program for the PC** (`workflow/`, a Gradle module of its own in Kotlin). It is no part of the app. It plays through
@@ -243,16 +278,7 @@ Added on 2026-12-26 (session 35, the workflow tests), with what to keep. `docs/W
   whichever it likes. Stop the Gradle daemons before a long run, and run the other checks before or after it.
 - **A list that still moves swallows the tap.** The rig waits until the scroll position stands still before it taps. On a loaded PC a
   call rings late and a dialog opens late: wait for the thing itself, never for a fixed time.
-- **Faults of the app that the first trial found, waiting for the owner's decision** (not fixed, and the rig does not work around them):
-  1. On the small screen (320 dp wide) the mini player breaks the episode title in the middle of a word, at every text size. Every run
-     on the small size fails on it until it is fixed.
-  2. On the small screen at 150% text size the "Subscribe" button of the preview in Add podcast is below the screen, and the screen
-     does not scroll (run 10).
-  3. On a screen 320 dp wide with the Cast button in the top bar (the play build, on a device with Google Play services), the title
-     "Downloads" breaks as "Download" and "s" at text sizes of 130% and more. The device test `LargeTextTest` finds it on the Android 17
-     emulator and fails there; on Android 8 and 11, which have no Google Play services, it passes.
-  Seen twice and not confirmed: a headset that disconnects in the instant in which the next episode starts by itself did not pause it
-  (runs 8 and 12 of the second trial, before the rig learnt to wait for the true end of an episode).
+- **The faults of the app that the first trial found** were fixed in session 36, see below.
 - **The app marks an episode as played a few seconds before its end.** A step that lets an episode finish waits for the player, not for
   the database. And a headset button reaches the app only after it has played since its process started, so the rig expects nothing of
   the button before that.

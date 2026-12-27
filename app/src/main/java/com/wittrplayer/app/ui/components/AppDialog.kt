@@ -56,8 +56,15 @@ fun AppDialog(
                             }
                         }
                         Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                            if (text != null) CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
-                                ProvideTextStyle(MaterialTheme.typography.bodyMedium, text)
+                            // What scrolls by itself, as the choices of a setting do, may not be measured without an end. It gets
+                            // a height that nothing reaches, and is then as tall as what it holds
+                            Layout(content = {
+                                if (text != null) CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                                    ProvideTextStyle(MaterialTheme.typography.bodyMedium, text)
+                                }
+                            }) { parts, limits ->
+                                val placed = parts.map { it.measure(limits.copy(minHeight = 0, maxHeight = TALLEST_TEXT)) }
+                                layout(placed.maxOfOrNull { it.width } ?: 0, placed.maxOfOrNull { it.height } ?: 0) { placed.forEach { it.placeRelative(0, 0) } }
                             }
                         }
                         // As Material places them: at the end of the row, and below each other when they do not fit side by side
@@ -90,6 +97,9 @@ fun AppDialog(
         }
     }
 }
+
+/** In pixels. No text of a dialog is this tall. */
+private const val TALLEST_TEXT = 100_000
 
 /** How much of the height of a dialog its text gets. */
 internal object DialogRoom {

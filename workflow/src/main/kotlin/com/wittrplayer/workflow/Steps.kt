@@ -280,6 +280,61 @@ object Steps {
         note("Free storage: ${(stateNow()?.free ?: 0) / 1_048_576} MB")
     }
 
+    /**
+     * The storage fills to the last byte while the app is closed. Opened, the app has to say so instead of crashing. Then space is
+     * freed, the user leaves and opens it again, and everything is as it was: the rules after this step compare with before it.
+     */
+    fun storageCompletelyFull() = Step("The storage of the phone fills up completely; the app is opened, space is freed, and it is opened again") {
+        goHome()
+        device.home()
+        device.stopApp()
+        journal.expectPlaying = false
+        device.fillCompletely()
+        note("Free storage: ${device.freeMegabytes()} MB")
+        device.launch()
+        val isSaid = waitUntil(30) { "storage is full" in device.textsOnScreen() }
+        if (!isSaid) fail("Alive", "With the storage of the phone full, the app does not start and say so. ${if (device.pid() == null) "It is not running" else "It shows something else"}")
+        else note("The app says: Your phone's storage is full")
+        device.freeCompletely()
+        device.home()
+        Thread.sleep(2500)
+        openApp()
+    }
+
+    /**
+     * The headset is pulled out in the moment between two episodes. "Pause when headphones are disconnected" holds there too: the
+     * next episode must not start on the speaker. The signals are sent over a second or two around the end of the episode, so some
+     * runs hit the moment itself and others the last second of the episode; nothing may play afterwards in either.
+     */
+    fun headsetGoesAsNextStarts() = Step("The headset disconnects at the moment the next episode starts") {
+        goHome()
+        val state = stateNow()
+        val episode = state?.current?.let { state.byId[it] }
+        if (episode == null || !screen().has("Fast forward")) { note("Nothing is in the player"); return@Step }
+        if (world.general["pause_on_headphone_unplug"] == "false") { note("The setting to pause is off"); return@Step }
+        if (!episode.isDownloaded && world.net != Net.WIFI) { note("The episode would stream"); return@Step }
+        note(episode.toString())
+        journal.positionMoved += episode.id
+        if (screen().has("Play")) tap("Play")
+        val seconds = (world.general["skip_forward_seconds"] ?: "30").toInt()
+        for (press in 0 until 14) {
+            if (stateNow()?.current != episode.id || episode.duration - device.playing().position <= seconds * 1000 + 6000) break
+            tap("Fast forward")
+        }
+        // Android reports the place every few seconds. Right after a report it is known, and so is the time to the end
+        val last = device.playing()
+        var known = last
+        val isKnown = waitUntil(8) { device.playing().also { known = it }.position != last.position }
+        if (!known.isPlaying || !isKnown) { note("It does not play"); return@Step }
+        val left = ((episode.duration - known.position) / known.speed).toLong()
+        Thread.sleep((left - 1200).coerceIn(0, 60_000))
+        device.noisy(8)
+        Thread.sleep(3000)
+        journal.expectPlaying = false
+        val now = stateNow()
+        note("Then: ${now?.current?.let { now.byId[it] }}, ${if (device.playing().isPlaying) "playing" else "not playing"}")
+    }
+
     // ── Listening ────────────────────────────────────────────────────────────
 
     /** "Mobile data": the app asks before it streams. The user says yes or no. */
