@@ -22,7 +22,7 @@ import com.google.common.util.concurrent.ListenableFuture
  * A new speed goes to [onSpeed], which also stores it.
  * Rewind and fast-forward of a headset, a car or a watch skip by [skipBackMs] and [skipForwardMs], the amounts set in the app,
  * not by the 5 and 15 seconds of the player.
- * What a car asks to play goes to [onLoad].
+ * What a car asks to play goes to [onLoad]. A place in the episode goes to [onSeek].
  * Everything else goes to [player].
  */
 @OptIn(UnstableApi::class)
@@ -35,7 +35,8 @@ class SessionPlayer(
     private val onSpeed: (Float) -> Unit,
     private val skipBackMs: () -> Long = { C.DEFAULT_SEEK_BACK_INCREMENT_MS },
     private val skipForwardMs: () -> Long = { C.DEFAULT_SEEK_FORWARD_INCREMENT_MS },
-    private val onLoad: (List<MediaItem>) -> Boolean = { false }
+    private val onLoad: (List<MediaItem>) -> Boolean = { false },
+    private val onSeek: (Long) -> Unit = { player.seekTo(it) }
 ) : ForwardingSimpleBasePlayer(player) {
 
     /** [onLoad] has just taken what a car asked for, and plays it. The "play" that Media3 sends after it has nothing left to do. */
@@ -52,17 +53,19 @@ class SessionPlayer(
 
     override fun getState(): State {
         val state = super.getState()
+        val commands = state.availableCommands.buildUpon().addAll(
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+        )
+        // An episode that is in the player and not opened yet (the app was started again, or its file is gone) can be seeked in
+        // all the same: the player keeps the place for when it plays. On its own it offers no seeking before it has opened it
+        if (player.playbackState == Player.STATE_IDLE && player.currentMediaItem != null) {
+            commands.addAll(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD)
+        }
         return state.buildUpon()
             .setSeekBackIncrementMs(skipBackMs())
             .setSeekForwardIncrementMs(skipForwardMs())
-            .setAvailableCommands(
-                state.availableCommands.buildUpon()
-                    .addAll(
-                        Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-                        Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
-                    )
-                    .build()
-            )
+            .setAvailableCommands(commands.build())
             .build()
     }
 
@@ -88,13 +91,17 @@ class SessionPlayer(
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> onNext()
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> onPrevious()
             // By the amounts of the app. Passed on as they are, the player would use its own 5 and 15 seconds.
-            Player.COMMAND_SEEK_BACK -> player.seekTo((player.currentPosition - skipBackMs()).coerceAtLeast(0))
+            Player.COMMAND_SEEK_BACK -> onSeek((player.currentPosition - skipBackMs()).coerceAtLeast(0))
             Player.COMMAND_SEEK_FORWARD -> {
                 val end = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: Long.MAX_VALUE
-                player.seekTo((player.currentPosition + skipForwardMs()).coerceAtMost(end))
+                onSeek((player.currentPosition + skipForwardMs()).coerceAtMost(end))
             }
             // Without an item there is nothing to seek in
-            else -> if (mediaItemIndex != C.INDEX_UNSET) return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+            else -> if (mediaItemIndex != C.INDEX_UNSET) {
+                // To a place in the episode: [onSeek] knows what to do when its file is gone
+                if (positionMs != C.TIME_UNSET && mediaItemIndex == player.currentMediaItemIndex) onSeek(positionMs)
+                else return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+            }
         }
         return Futures.immediateVoidFuture()
     }

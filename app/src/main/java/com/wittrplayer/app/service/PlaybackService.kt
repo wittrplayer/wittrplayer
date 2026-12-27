@@ -154,6 +154,16 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     private var resumeJob: Job? = null
     private var loadJob: Job? = null
 
+    /** A headset that is disconnected while nothing plays yet, see [NoisyHold]. */
+    private val noisyHold = NoisyHold { SystemClock.elapsedRealtime() }
+    private var pausesWhenNoisy = true
+    private val noisyReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            // The player pauses what plays by itself. A Cast device plays on, whatever happens to a headset of the phone
+            if (pausesWhenNoisy && !isCasting) noisyHold.becameNoisy()
+        }
+    }
+
     /** DB id of the episode currently loaded in the player, or -1 if none. */
     private var currentEpisodeId: Long = -1L
 
@@ -187,14 +197,15 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
 
     private fun newSessionPlayer(player: Player) = SessionPlayer(
         player,
-        onNext     = { serviceScope.launch { navigateNextEpisode() } },
-        onPrevious = { serviceScope.launch { navigatePrevEpisode() } },
-        onPlay     = ::resume,
+        onNext     = { noisyHold.userAsked(); serviceScope.launch { navigateNextEpisode() } },
+        onPrevious = { noisyHold.userAsked(); serviceScope.launch { navigatePrevEpisode() } },
+        onPlay     = { noisyHold.userAsked(); resume() },
         onPause    = ::pause,
         onSpeed    = ::changeSpeed,
         skipBackMs    = { skipBackMs },
         skipForwardMs = { skipForwardMs },
-        onLoad        = ::playFromCar
+        onLoad        = { noisyHold.userAsked(); playFromCar(it) },
+        onSeek        = ::seekTo
     )
 
     /** The amounts set in the app, for the rewind and fast-forward buttons of other devices. Kept up to date in [onCreate]. */
@@ -375,8 +386,12 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
         // Applies these settings now and whenever the user changes them
         serviceScope.launch {
             dataStore.data.map { it[AppSettings.PAUSE_ON_HEADPHONE_UNPLUG] ?: true }.distinctUntilChanged()
-                .collect { exoPlayer.setHandleAudioBecomingNoisy(it) }
+                .collect { pausesWhenNoisy = it; exoPlayer.setHandleAudioBecomingNoisy(it) }
         }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, noisyReceiver, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         serviceScope.launch {
             dataStore.data.map { it[AppSettings.SKIP_SILENCE] ?: false }.distinctUntilChanged()
                 .collect { exoPlayer.skipSilenceEnabled = it }
@@ -581,7 +596,10 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     }
 
     private fun handleAction(intent: Intent?) {
-        if (intent?.action?.startsWith(OWN_ACTIONS) == true) streamFailures.reset()   // the user asked for something
+        if (intent?.action?.startsWith(OWN_ACTIONS) == true) {   // the user asked for something
+            streamFailures.reset()
+            noisyHold.userAsked()
+        }
         when (intent?.action) {
             ACTION_SET_SLEEP_TIMER -> {
                 val ms = intent.getLongExtra(EXTRA_SLEEP_DURATION_MS, -1L)
@@ -641,6 +659,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
                 loadJob?.cancel()   // an episode that is on its way must not start after this
                 castJob?.cancel()
                 MobileDataPrompts.forgetAllowedStreams()
+                noisyHold.arrived()
                 activePlayer.pause()
                 val saved = savePosition()
                 PlaybackStateHolder.savingPosition = saved
@@ -672,6 +691,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
         PlaybackStateHolder.sleepTimer.value = SleepTimer.Off
         PlaybackStateHolder.isVideoWithoutPicture.value = false
         serviceScope.cancel()
+        runCatching { unregisterReceiver(noisyReceiver) }
         volumeBoost.release()
         mediaSession.release()
         exoPlayer.removeListener(exoListener)
@@ -726,6 +746,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
         loadJob?.cancel()
         castJob?.cancel()
         if (mobileAllowed) MobileDataPrompts.allowStream(episodeId)
+        if (play) noisyHold.onItsWay()
         loadJob = serviceScope.launch {
             // Q9: claim this episode immediately so cleanup skips it even if the DB lookup below is slow.
             // What is loaded keeps its claim when this one does not get to play.
@@ -846,7 +867,10 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             saveScope.launch { episodeRepository.savePlayPosition(before, position) }
         }
         if (isCasting) castDevice?.onLoad()
-        activePlayer.playWhenReady = play   // first, because a Cast device decides by it whether to start
+        // A headset that was disconnected while this episode was on its way: it is there, and waits for a tap on Play
+        val plays = play && (isCasting || !noisyHold.holds)
+        if (!plays) noisyHold.arrived()
+        activePlayer.playWhenReady = plays   // first, because a Cast device decides by it whether to start
         activePlayer.setMediaItem(item, positionMs)
         if (prepare) activePlayer.prepare()   // otherwise the play button does it, see resume
     }
@@ -928,6 +952,10 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             if (exoPlayer.currentPosition == 0L && episodeId in episodeRepository.getFinishedIds(listOf(episodeId))) {
                 replayingEpisodeId = episodeId
             }
+            if (noisyHold.holds) {   // the headset went while this was looked up
+                noisyHold.arrived()
+                return@launch
+            }
             if (exoPlayer.playbackState == Player.STATE_IDLE) exoPlayer.prepare()   // stopped by an error
             exoPlayer.play()
         }.also { job -> job.invokeOnCompletion { done.set(Unit) } }
@@ -945,10 +973,33 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
         return withContext(Dispatchers.IO) { PlaybackWidgetState.read(this@PlaybackService) }.episodeId.takeIf { it > 0 }?.let { it to null }
     }
 
+    /**
+     * Goes to [positionMs] of the loaded episode, for every way to seek: the slider and the buttons of the app, a headset, a car, the
+     * notification. An episode that has finished, with nothing after it, stays in the player, and "Delete played episodes" has
+     * removed its file by then: there was nothing left to seek in, and Rewind did nothing. Such an episode is loaded again at that
+     * place, paused. Nothing is fetched until the user plays it, which then asks about mobile data like any other stream.
+     */
+    private fun seekTo(positionMs: Long) {
+        val item = exoPlayer.currentMediaItem
+        val isOver = exoPlayer.playbackState == Player.STATE_ENDED || exoPlayer.playbackState == Player.STATE_IDLE
+        val episodeId = item?.mediaId?.toLongOrNull()
+        if (isCasting || item == null || episodeId == null || !isOver) {
+            activePlayer.seekTo(positionMs)
+            return
+        }
+        serviceScope.launch {
+            if (isFileGone(item)) {
+                // A player that has ended still counts as prepared, and would fetch the stream at once. Stopped, it only takes the place
+                exoPlayer.stop()
+                loadAndPlay(episodeId, play = false, startAtMs = positionMs, isReopening = true)
+            } else activePlayer.seekTo(positionMs)
+        }
+    }
+
     /** With nothing loaded this moves the place where the last episode will continue, as it does when paused. */
     private fun skip(byMs: Long) {
         if (activePlayer.currentMediaItem != null) {
-            activePlayer.seekTo((activePlayer.currentPosition + byMs).coerceAtLeast(0))
+            seekTo((activePlayer.currentPosition + byMs).coerceAtLeast(0))
             return
         }
         resumeJob?.cancel()
@@ -966,6 +1017,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     }
 
     private fun pause() {
+        noisyHold.arrived()
         resumeJob?.cancel()
         activePlayer.pause()
     }
@@ -977,6 +1029,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
 
     /** An episode finished and nothing follows it. */
     private fun stopAtEnd() {
+        noisyHold.arrived()
         MobileDataPrompts.forgetAllowedStreams()
         pauseIfEnded()
     }
@@ -1370,6 +1423,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     private fun onEpisodeFinished() {
         if (currentEpisodeId <= 0) return
         val episodeId = currentEpisodeId
+        noisyHold.onItsWay()   // from here until the next episode plays, a headset that is disconnected keeps it from starting
         serviceScope.launch {
             episodeRepository.finishPlaying(episodeId)
 
@@ -1520,6 +1574,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             if (!isActive()) return
             PlaybackStateHolder.isPlaying = isPlaying
             if (isPlaying) {
+                noisyHold.arrived()
                 streamFailures.reset()
                 if (currentEpisodeId > 0) {
                     val playingId = currentEpisodeId
