@@ -33,6 +33,7 @@ import com.wittrplayer.app.service.BackupScheduler
 import com.wittrplayer.app.service.FeedUpdateScheduler
 import com.wittrplayer.app.service.PlaybackCommandKey
 import com.wittrplayer.app.service.PlaybackNotificationManager
+import com.wittrplayer.app.service.StorageCheck
 import com.wittrplayer.app.service.logErrors
 import javax.inject.Inject
 
@@ -68,10 +69,21 @@ class WittrPlayerApp : Application(), Configuration.Provider, SingletonImageLoad
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
             .setMinimumLoggingLevel(if (BuildConfig.DEBUG) Log.INFO else Log.WARN)
+            // With the storage full its own database cannot be opened. Without this it ends the app for that
+            .setInitializationExceptionHandler { Log.w(TAG, "The scheduled work could not start: ${it.javaClass.simpleName}") }
             .build()
+
+    /** The storage of the phone was full when the app started: it does none of its work, and its screen says so. See [StorageCheck]. */
+    var isStorageFull = false
+        private set
 
     override fun onCreate() {
         super.onCreate()
+        isStorageFull = StorageCheck.isFull(this)
+        if (isStorageFull) {
+            Log.w(TAG, "The storage is full: nothing is started")
+            return
+        }
         if (BuildConfig.DEBUG) reportSlowWork()
         AppLog.redactMedia3()
         notificationManager.createNotificationChannels()

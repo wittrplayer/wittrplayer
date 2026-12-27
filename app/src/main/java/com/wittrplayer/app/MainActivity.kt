@@ -87,6 +87,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.wittrplayer.app.ui.frame.LocalPlayerSpace
+import com.wittrplayer.app.ui.startup.StorageFullScreen
 import com.wittrplayer.app.ui.frame.PlayerSheet
 import com.wittrplayer.app.ui.frame.dragsPlayer
 import com.wittrplayer.app.ui.frame.rememberPlayerSheetState
@@ -159,6 +160,11 @@ class MainActivity : ComponentActivity() {
         // Nothing behind the buttons of Android: AppShell gives their icons the right colour
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        if (isStorageFull) {
+            // Nothing of the app is started: only the message. The next start looks again
+            setContent { WittrPlayerTheme(darkTheme = isSystemInDarkTheme()) { StorageFullScreen() } }
+            return
+        }
         if (savedInstanceState == null) handleIntent(intent)
 
         setContent {
@@ -195,13 +201,24 @@ class MainActivity : ComponentActivity() {
     }
 
     // The dialog in AppShell asks about a blocked stream while the app is visible, a notification otherwise
+    private val isStorageFull get() = (application as WittrPlayerApp).isStorageFull
+
     override fun onStart() {
         super.onStart()
+        if (isStorageFull) return
         notificationManager.cancelStreamBlocked()
     }
 
     override fun onStop() {
         super.onStop()
+        if (isStorageFull) {
+            // The user leaves to free space. Opening the app again starts it anew, so that it looks at the storage again
+            if (!isChangingConfigurations) {
+                finishAndRemoveTask()
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+            return
+        }
         if (!isChangingConfigurations) {
             MobileDataPrompts.blockedStream.value?.let(notificationManager::showStreamBlocked)
         }
@@ -209,6 +226,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (isStorageFull) return
         handleIntent(intent)
     }
 
