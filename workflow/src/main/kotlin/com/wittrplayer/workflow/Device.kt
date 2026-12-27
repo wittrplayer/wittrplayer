@@ -140,6 +140,8 @@ class Device(val serial: String, private val sdk: Sdk) {
             if (net != Net.OFF && !isNone && it >= 3 && isOnline(net)) return
             // The Wi-Fi of a newer emulator does not join its network again by itself until it was told to once
             if (net == Net.WIFI && it % 10 == 9 && api >= 30) sh("cmd wifi connect-network AndroidWifi open >/dev/null 2>&1")
+            // The mobile data of an emulator now and then stays down after Wi-Fi went: asking once more brings it up
+            if (net == Net.MOBILE && it % 12 == 11) sh("svc data disable; sleep 1; svc data enable")
         }
         if (net != Net.OFF) throw RigProblem("The device did not get its connection: $net")
     }
@@ -226,7 +228,7 @@ class Device(val serial: String, private val sdk: Sdk) {
     fun stopApp() { sh("am force-stop $PACKAGE") }
 
     /** The texts on screen as Android itself reports them, for when the app's own hook is not to be asked. */
-    fun textsOnScreen(): String = sh("uiautomator dump /dev/tty 2>/dev/null", seconds = 40)
+    fun textsOnScreen(): String = adb("exec-out", "uiautomator", "dump", "/dev/tty", seconds = 40)   // not through a file: the storage may be full
 
     /** The headset goes, [times] over a second or more: each signal takes the phone a moment to send. */
     fun noisy(times: Int) {

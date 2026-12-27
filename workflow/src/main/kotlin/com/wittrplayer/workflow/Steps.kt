@@ -417,7 +417,14 @@ object Steps {
         val was = device.playing()
         tap(label)
         Thread.sleep(1500)
-        val now = device.playing()
+        var now = device.playing()
+        // Android sometimes does not deliver a tap, when a window closes in that moment. A button that does nothing fails twice
+        if (!was.isPlaying && now.position == was.position) {
+            note("The place did not move: the button is tapped once more")
+            tap(label)
+            Thread.sleep(1500)
+            now = device.playing()
+        }
         val seconds = (world.general[if (isForward) "skip_forward_seconds" else "skip_back_seconds"] ?: if (isForward) "30" else "10").toInt()
         // Only when it stands still is the place known to the second
         if (!was.isPlaying && !now.isPlaying && stateNow()?.current == episode.id) {

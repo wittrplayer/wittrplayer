@@ -183,7 +183,9 @@ class Run(
      * in what the app describes.
      */
     private fun listIn(screen: Screen): Node? {
-        val lists = screen.top.filter { it.scroll != null }
+        // Of those that lie in one another, as in a dialog that scrolls as a whole, the one that has somewhere to go
+        val all = screen.top.filter { it.scroll != null }
+        val lists = all.filter { (it.scroll?.second ?: 0.0) > 0.0 }.ifEmpty { all }
         val largest = lists.maxOfOrNull { it.width.toLong() * it.height } ?: return null
         return lists.last { it.width.toLong() * it.height >= largest * 3 / 10 }
     }
