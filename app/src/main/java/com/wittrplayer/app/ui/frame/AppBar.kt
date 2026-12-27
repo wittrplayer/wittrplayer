@@ -87,7 +87,9 @@ fun AppBar(
                 BarText {
                     MiddleText(
                         title, Modifier.padding(horizontal = 6.dp).semantics { heading() },
-                        style = TextStyle(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold), color = colors.onDark, maxLines = 2
+                        style = TextStyle(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold), color = colors.onDark, maxLines = 2,
+                        // Beside Cast, Up next and a menu a narrow phone leaves room for a short word only
+                        wholeWords = true, shrinkTo = TITLE_SHRINKS_TO
                     )
                 }
             }
@@ -98,6 +100,9 @@ fun AppBar(
         }
     }
 }
+
+/** A title of one word gets this much smaller before it loses its end, so that "Downloads" stays whole beside four buttons. */
+internal const val TITLE_SHRINKS_TO = 0.7f
 
 /** How far the text in the title bar and in the mini player grows with the text size of the phone. */
 internal const val MAX_BAR_TEXT_SCALE = 1.3f

@@ -145,9 +145,11 @@ internal fun MiniPlayerBar(
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     // Between the picture and three buttons: with the largest text of the phone only a word of the title was left
                     BarText {
-                        Text(
-                            title, style = if (isLarge) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold, color = colors.onDark, maxLines = if (isLarge) 2 else 1, overflow = TextOverflow.Ellipsis
+                        // On a narrow phone the large player leaves the title the width of one short word: it goes on only between words
+                        WholeWordText(
+                            title, style = (if (isLarge) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
+                                .copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onDark, maxLines = if (isLarge) 2 else 1
                         )
                         if (details.isNotBlank()) Text(
                             details, style = if (isLarge) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
