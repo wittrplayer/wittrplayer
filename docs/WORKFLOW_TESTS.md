@@ -241,6 +241,15 @@ In `local.properties` (which is not in git), or as environment variables:
 3. A fault of the app goes to the owner with the run number, what a user would see, how often it happened, and how serious it looks.
    The rig does not work around it.
 
+Faults of the rig that looked like faults of the app, and what the rig does about them now:
+
+- An emulator that has just started shows "Pixel Launcher isn't responding" over the app, and the dialog takes the taps. The rig turns
+  Android's own error dialogs off (`hide_error_dialogs`). A freeze of the app is still found, in Android's log.
+- With the storage completely full `uiautomator dump` cannot write its file. The rig reads the screen with `exec-out` to `/dev/tty`.
+- Android now and then does not deliver a tap ("Input event injection failed" in the log), more often on a slowed device. Steps that
+  check the effect of one tap try it a second time; a button that does nothing still fails.
+- A search in a list that fails says how far the list was scrolled, as `v` (down) and `^` (up) with the place and the end.
+
 ## Adding a persona
 
 A persona is one file in `workflow/src/main/kotlin/.../personas/`, such as `Commuter.kt`:
