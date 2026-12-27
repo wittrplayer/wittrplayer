@@ -70,7 +70,7 @@ class WittrPlayerApp : Application(), Configuration.Provider, SingletonImageLoad
             .setWorkerFactory(workerFactory)
             .setMinimumLoggingLevel(if (BuildConfig.DEBUG) Log.INFO else Log.WARN)
             // With the storage full its own database cannot be opened. Without this it ends the app for that
-            .setInitializationExceptionHandler { Log.w(TAG, "The scheduled work could not start: ${it.javaClass.simpleName}") }
+            .setInitializationExceptionHandler { AppLog.w(TAG, "The scheduled work could not start: ${it.javaClass.simpleName}") }
             .build()
 
     /** The storage of the phone was full when the app started: it does none of its work, and its screen says so. See [StorageCheck]. */
@@ -81,7 +81,7 @@ class WittrPlayerApp : Application(), Configuration.Provider, SingletonImageLoad
         super.onCreate()
         isStorageFull = StorageCheck.isFull(this)
         if (isStorageFull) {
-            Log.w(TAG, "The storage is full: nothing is started")
+            AppLog.w(TAG, "The storage is full: nothing is started")
             return
         }
         if (BuildConfig.DEBUG) reportSlowWork()
