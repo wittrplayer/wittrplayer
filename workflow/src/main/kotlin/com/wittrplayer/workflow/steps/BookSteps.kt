@@ -174,8 +174,15 @@ object BookSteps {
         open(state, book)
         journal.changedUpNext = true
         if (part.playState == "PLAYED") journal.positionMoved += part.id
-        if (state.current == part.id && device.playing().isPlaying) { note("It is playing already"); journal.expectPlaying = true; return@Step }
-        tap("Play ${part.title}")
+        // The part before it may come to its end while the book is opened or scrolled: then it plays by itself, and its button says "Pause"
+        fun isPlayingIt() = stateNow()?.current == part.id && device.playing().isPlaying
+        fun already() { note("It is playing already"); journal.expectPlaying = true }
+        if (isPlayingIt()) { already(); return@Step }
+        try { tap("Play ${part.title}") } catch (e: RigProblem) {
+            if (!isPlayingIt()) throw e
+            already()
+            return@Step
+        }
         Thread.sleep(3000)
         expectOnly(book, part.id, if (part.playState == "PLAYED") null else part.position)
         // The parts after it follow in the order of their numbers, 2 before 10
