@@ -1,5 +1,8 @@
 package com.wittrplayer.app.ui
 
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import com.wittrplayer.app.data.local.entity.DownloadStateEnum
 import com.wittrplayer.app.data.local.entity.EpisodeFilter
 import kotlinx.coroutines.runBlocking
@@ -19,9 +22,13 @@ class EmptyFilterTest : PlayingApp() {
         tapDescription("Podcasts")
         compose.waitUntil(10_000) { shownCount("Close panel") == 1 }
         tap("Player podcast")
-        compose.waitUntil("the filter says so", 10_000) { isShown("No downloaded episodes. The podcast has 12 episodes.") }
+        val lists = compose.onAllNodes(hasScrollToNodeAction())
+        fun find(text: String) = compose.waitUntil("$text is shown", 10_000) {   // on its side the phone shows little of the list
+            isShown(text) || lists.fetchSemanticsNodes().indices.any { runCatching { lists[it].performScrollToNode(hasText(text)) }.isSuccess && isShown(text) }
+        }
+        find("No downloaded episodes. The podcast has 12 episodes.")
         assertEquals("nothing else says that it is empty", false, isShown("No episodes yet"))
         tap("Show all")
-        compose.waitUntil("everything is back", 10_000) { isShown("Player episode 1") }
+        find("Player episode 1")
     }
 }

@@ -1,9 +1,7 @@
 package com.wittrplayer.app.ui
 
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -107,14 +105,10 @@ class MessagesTest : PlayingApp() {
 
     @Test
     fun aMessageOfAScreen_andOneOfTheApp_areClearOfEverything() {
-        playlistId = runBlocking { db.smartPlaylistDao().upsertPlaylist(SmartPlaylistEntity(name = "Message playlist", sortOrder = 99)) }
+        playlistId = runBlocking { db.smartPlaylistDao().upsertPlaylist(SmartPlaylistEntity(name = "Message playlist", sortOrder = -1)) }
         inEveryLook { look ->
             compose.runOnIdle { screen.value = Screen.SmartPlaylists }
             compose.waitUntil("the playlists are open", 10_000) { isShown("Smart Playlists") }
-            val lists = compose.onAllNodes(hasScrollToNodeAction())
-            compose.waitUntil("the playlist is found", 10_000) {
-                isShown("Message playlist") || lists.fetchSemanticsNodes().indices.any { runCatching { lists[it].performScrollToNode(hasText("Message playlist")) }.isSuccess }
-            }
             tap("Message playlist")
             tap("Editor")
             tapDescription("Save")
