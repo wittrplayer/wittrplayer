@@ -323,6 +323,14 @@ class Run(
     /** Puts [text] in the place of what the field says that now says [was], and looks whether it came through. */
     fun typeOver(was: String, text: String) {
         fun fields() = screen().top.filter { it.isEditable }
+        // On a small screen with a card or the player below it, only the edge of the field may show: a finger then hits what is beside it
+        for (stroke in 1..6) {
+            val now = screenAtRest()
+            val list = listIn(now) ?: break
+            val field = now.top.lastOrNull { it.isEditable && it.text == was } ?: break
+            if (field.height >= list.width / 12) break
+            drag(list, isDown = field.y > list.y, percent = 20)
+        }
         val place = fields().indexOfLast { it.text == was }
         if (place < 0) throw RigProblem("There is no field that says \"$was\"")
         fun field() = fields().getOrNull(place) ?: throw RigProblem("The field that said \"$was\" is gone")
