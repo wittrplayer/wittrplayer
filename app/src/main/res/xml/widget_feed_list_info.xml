@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   FeedListWidget info — 4 columns × 3 rows scrollable list.
-  Updates hourly (3600000 ms) and on explicit ACTION_FEED_LIST_UPDATE broadcasts.
+  Updates are event-driven, see FeedListWidgetProvider; updatePeriodMillis=0, because a period wakes the phone each time.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_feed_list_description"
@@ -9,5 +9,5 @@
     android:minWidth="250dp"
     android:minHeight="180dp"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="3600000"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

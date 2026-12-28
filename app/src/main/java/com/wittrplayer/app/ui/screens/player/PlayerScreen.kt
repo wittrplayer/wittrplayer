@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -334,7 +335,7 @@ private fun Progress(viewModel: PlaybackViewModel) {
 
 @Composable
 private fun SleepTime(viewModel: PlaybackViewModel) {
-    val remaining by viewModel.sleepTimerRemainingMs.collectAsState()
+    val remaining by viewModel.sleepTimerRemainingMs.collectAsStateWithLifecycle()   // it counts every second, and only while someone can see it
     Text(formatDuration(remaining))
 }
 

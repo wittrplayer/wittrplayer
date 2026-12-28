@@ -16,7 +16,8 @@ import com.wittrplayer.app.R
  * AppWidget provider for the scrollable FeedListWidget (4×3 default size).
  *
  * The list is populated by [FeedListWidgetFactory] via [FeedListWidgetService].
- * Updates every hour or on explicit [ACTION_FEED_LIST_UPDATE] broadcast.
+ * It changes when something happened, and never on a timer: after an update of the podcasts, when playing starts or stops, after a restore,
+ * when the user leaves the app, and on an explicit [ACTION_FEED_LIST_UPDATE] broadcast.
  */
 class FeedListWidgetProvider : AppWidgetProvider() {
 

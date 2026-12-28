@@ -72,6 +72,8 @@ import com.wittrplayer.app.ui.components.UndoMessage
 import com.wittrplayer.app.ui.components.MobileStreamDialog
 import com.wittrplayer.app.data.settings.AppSettings
 import com.wittrplayer.app.service.PlaybackMessages
+import com.wittrplayer.app.service.logErrors
+import com.wittrplayer.app.widget.FeedListWidgetProvider
 import javax.inject.Inject
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -220,6 +222,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!isChangingConfigurations) {
+            // What the user did here, such as marking episodes as played, shows in the list on the home screen
+            logErrors("WP.Widget", "Updating the list widget") { FeedListWidgetProvider.notifyUpdate(this) }
             MobileDataPrompts.blockedStream.value?.let(notificationManager::showStreamBlocked)
         }
     }
