@@ -99,7 +99,8 @@ object Runner {
         val device = run.device
         device.stopLogcat()
         runCatching { device.callEnds() }
-        device.sh("pm uninstall ${Device.PACKAGE}; rm -rf /sdcard/Download/WittrPlayer /sdcard/${Picker.FOLDER}; mkdir -p /sdcard/${Picker.FOLDER}")
+        device.awaitStorage()
+        device.sh("pm uninstall ${Device.PACKAGE}; rm -rf /data/media/0/Android/data/${Device.PACKAGE}; rm -rf /sdcard/Download/WittrPlayer /sdcard/${Picker.FOLDER}; mkdir -p /sdcard/${Picker.FOLDER}")
         // Android goes on listing the backups of the last run after that, and refuses new ones of the same name
         device.sh("content delete --uri content://media/external/file --where _data\\ LIKE\\ \\'%/Download/WittrPlayer/%\\'")
         device.freeStorage()

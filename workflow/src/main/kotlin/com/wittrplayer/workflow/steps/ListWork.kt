@@ -267,6 +267,7 @@ object ListWork {
     }
 
     fun deletePlayedDownloads() = Step("The Downloads screen: \"Delete played downloads\"") {
+        if (state().episodes.none { it.isDownloaded }) { note("Nothing is downloaded, so there is nothing to delete"); return@Step }
         openFromPanel("Downloads")
         val played = state().episodes.filter { it.isDownloaded && it.playState == "PLAYED" && !it.isProtected }
         tap("Menu")

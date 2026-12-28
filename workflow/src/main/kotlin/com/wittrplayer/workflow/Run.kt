@@ -451,6 +451,8 @@ class Run(
             }
             if ("ANR in ${Device.PACKAGE}" in line) found += "The app froze (Android: \"not responding\")"
         }
+        // Nothing that a persona does takes away the right to write in the app's own folder, so every download that follows fails too
+        if (lines.any { "WP.Download" in it && "EACCES" in it }) flaw("Files", "no right to write", "The app was not allowed to store a download in its own folder")
         // Android 11 and later write down who asks to hear about the network. The app needs that a few times, not all the time
         val busiest = lines.filter { "requestNetwork for uid" in it && ("RequestorPackageName: ${Device.PACKAGE}]" in it || "RequestorPkg: ${Device.PACKAGE}" in it) }.groupingBy { it.take(11) }.eachCount().values.maxOrNull() ?: 0
         if (busiest > 300) flaw("Quiet", "network", "The app asked Android $busiest times in one minute to be told about the network")

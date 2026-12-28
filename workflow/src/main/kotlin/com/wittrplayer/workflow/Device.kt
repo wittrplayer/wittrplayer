@@ -282,6 +282,15 @@ class Device(val serial: String, private val sdk: Sdk) {
         sh("am broadcast -a android.intent.action.HEADSET_PLUG --ei state 0 --es name wf --ei microphone 1 >/dev/null")
     }
 
+    /**
+     * Just after a start Android still checks its storage. An app that is removed then leaves its folder behind, and the one that is
+     * installed next is another user to Android: it cannot write there, and every download fails.
+     */
+    fun awaitStorage() {
+        repeat(120) { if ("emulated;0 mounted" in sh("sm list-volumes") || "emulated mounted" in sh("sm list-volumes")) return; Thread.sleep(1000) }
+        throw RigProblem("The storage of the device was not ready after two minutes")
+    }
+
     /** Keeps the processor busy, and makes the connection a slow mobile one. */
     fun slow(isSlow: Boolean) {
         patience = if (isSlow) 300 else 60
