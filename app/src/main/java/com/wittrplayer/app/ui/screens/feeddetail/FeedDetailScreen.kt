@@ -511,7 +511,7 @@ private fun EpisodesTab(
 
         if (state.feed.isUpdateStopped) item(key = "stopped") { UpdatesStoppedCard { fix.turnOnUpdates(state.feed) } }
         item(key = "status") {
-            FeedStatusMessage(FeedStatus.of(state.feed, hasEpisodes = list.size > 0 || !state.level?.rows.isNullOrEmpty())) {
+            FeedStatusMessage(FeedStatus.of(state.feed, hasEpisodes = state.total > 0 || !state.level?.rows.isNullOrEmpty())) {
                 val retrying by fix.retrying.collectAsState()
                 FeedFixButtons(state.feed, isRefreshing || state.feed.id in retrying, onRetry = viewModel::refresh, fix)
             }

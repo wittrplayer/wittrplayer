@@ -33,7 +33,11 @@ sealed interface FeedStatus {
     data class Problem(val text: String, val isUpdateError: Boolean) : FeedStatus
 
     companion object {
-        /** "No episodes yet" is only true for a feed that was read and has none. */
+        /**
+         * "No episodes yet" is only true for a feed that was read and has none.
+         *
+         * @param hasEpisodes also when the filter of the podcast shows none of them: the note about the filter says that
+         */
         fun of(feed: FeedEntity, hasEpisodes: Boolean): FeedStatus {
             val problem = FeedHealth.describe(feed)
             return when {
