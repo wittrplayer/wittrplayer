@@ -307,16 +307,21 @@ object Rules {
         }
     }
 
-    /** Nothing to read or tap may end up behind the buttons of Android, unless the list can still be moved up. */
+    /**
+     * Nothing to read or tap may end up behind the buttons of Android, unless the list can still be moved up. With gestures there are no
+     * buttons, only a strip with a thin line: a text may reach into it, and a button that has its middle there is hard to tap.
+     */
     private fun behindTheButtons(run: Run, screen: Screen) {
-        val (left, top, right, bottom) = run.device.navigationButtons() ?: return
+        val android = run.device.navigation() ?: return
+        val (left, top, right, bottom) = listOf(android.left, android.top, android.right, android.bottom)
         for (node in screen.top.filter { it.isShown && it.label != null && it.tag == null }) {
             if (minOf(node.right, right) - maxOf(node.left, left) <= 6 || minOf(node.bottom, bottom) - maxOf(node.top, top) <= 6) continue
             // What reaches far above them can be tapped there, as the area beside a panel that closes it
             if (node.y < top && node.x in left..right) continue
+            if (!android.hasButtons && !(node.isClickable && node.x in left..right && node.y in top..bottom)) continue
             val list = screen.ancestors(node).firstOrNull { it.scroll != null }
             if (list != null && list.scroll!!.first < list.scroll.second) continue
-            run.flaw("Screen", "under the buttons ${node.label}", "$node is behind the buttons of Android" + if (list != null) ", with the list at its end" else "")
+            run.flaw("Screen", "under the buttons ${node.label}", "$node is behind ${if (android.hasButtons) "the buttons of Android" else "the strip for Android's gestures"}" + if (list != null) ", with the list at its end" else "")
         }
     }
 
@@ -335,6 +340,11 @@ object Rules {
             run.journal.expectPlaying = null
         } else if (expected != null && playing.isPlaying != expected) {
             run.fail("Playing", if (expected) "The app should be playing and is not" else "The app should not be playing and is")
+        }
+        // 14 ── The sleep timer always stops playback: nothing starts by itself until the user does something
+        run.world.asleepAtTouch?.let { touch ->
+            if (run.device.touches != touch) run.world.asleepAtTouch = null
+            else if (playing.isPlaying) run.fail("Sleep timer", "The sleep timer had stopped playback, nobody touched the phone, and the app plays again")
         }
         if (run.device.soundingPlayers() > 1) run.fail("Playing", "Two players of the app make sound at once")
         // The speed is the podcast's own, or else the general one

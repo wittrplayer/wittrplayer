@@ -61,7 +61,7 @@ object Runner {
                     checked = served.size
                     run.before = after
                 }
-                if (!run.world.isOldApp) Rules.playing(run, after)
+                if (!run.world.isOldApp) { Rules.playing(run, after); Quiet.check(run, after, done) }
                 if (run.world.isStorageFull && after != null) run.note("Free storage: ${after.free / 1_048_576} MB")
                 run.note("${(System.currentTimeMillis() - from) / 1000} s")
                 isGone = after == null

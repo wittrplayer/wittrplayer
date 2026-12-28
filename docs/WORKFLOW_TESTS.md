@@ -174,13 +174,20 @@ Checked after every step, on the state at rest:
    the setting says so.
 9. **Settings.** A setting shown on screen is the setting the app applies. The rig chooses every setting on the Settings screen and on
    the podcast's own settings screen, reads back what the screen then shows, and the other rules judge the app by what was chosen there.
-10. **Screen.** No word is broken in the middle, and nothing is hidden behind the mini player or behind Android's own
-    buttons, at the run's text size.
+10. **Screen.** No word is broken in the middle, and nothing is hidden behind the mini player or behind Android's own buttons, at the
+    run's text size. This fails a run on every version of Android. With gestures there are no buttons, only a strip with a thin line:
+    there a button fails the run when its middle is in the strip.
 11. **Impossible.** Nothing becomes downloaded without a connection, with a full storage, or on mobile data with "Download on Wi-Fi
     only" on, and nothing shows as downloaded that the server never sent.
 12. **Books.** A book never plays on into the next book, and what was not played keeps its place.
-13. **Quiet.** The app does not ask Android more than 300 times in a minute to be told about the network. Only Android 11 and later
-    write this down, so on Android 8 the rule sees nothing.
+13. **Quiet.** The app does almost no work while it has nothing to do. The rig looks after every step that leaves downloads waiting, and
+    otherwise after every sixth step, when nothing plays and nothing can be downloaded: it reads from Android how much processor time the
+    app used in 5 seconds. More than 10% of one processor in four looks in a row breaks the rule; an idle app uses about 0%, and the loop
+    of session 37 used 75% and more. The app also does not ask Android more than 300 times in a minute to be told about the network.
+    Only Android 11 and later write that down; the processor time counts on every version.
+14. **Sleep timer.** When it runs out, playback stops: within the time that was set, or at the end of the episode. It stays silent for
+    the 15 seconds after that, and for as long as nobody touches the phone or the headset, whatever else happens: a night, an update, a
+    network that comes back, a call.
 
 And checked by the steps that do these things:
 

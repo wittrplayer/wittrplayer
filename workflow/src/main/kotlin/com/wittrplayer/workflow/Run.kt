@@ -60,6 +60,8 @@ class World {
     val waitingSince = HashMap<Long, Long>()
     /** How many downloads there were at that moment: a queue that moves on is not stuck. */
     var downloads = 0
+    /** The sleep timer ran out, and the user has done nothing since: how often the phone had been touched by then. See [Device.touches]. */
+    var asleepAtTouch: Int? = null
     /** An older version of the app is installed. The rules are about the version of today, so they wait until it is updated. */
     var isOldApp = false
 }

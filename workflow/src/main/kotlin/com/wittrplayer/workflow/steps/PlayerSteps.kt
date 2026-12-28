@@ -94,16 +94,24 @@ object PlayerSteps {
                 if (current()?.id != episode.id || episode.duration - device.playing().position <= seconds * 1000 + 6000) break
                 tap("Skip forward $seconds seconds")
             }
-            if (!waitUntil(100) { hasStopped() }) fail("Playing", "The sleep timer was set to the end of $episode, and the app went on playing")
+            if (!waitUntil(100) { hasStopped() }) fail("Sleep timer", "The sleep timer was set to the end of $episode, and the app went on playing")
             val next = current()
-            if (next != null && next.id != episode.id && next.position > 3000) fail("Playing", "The sleep timer was set to the end of $episode, and $next played on")
+            if (next != null && next.id != episode.id && next.position > 3000) fail("Sleep timer", "The sleep timer was set to the end of $episode, and $next played on")
         } else {
             val stopped = waitUntil(minutes * 60 + 25) { hasStopped() }
             val after = (System.currentTimeMillis() - began) / 1000
-            if (!stopped) fail("Playing", "The sleep timer was set to $minutes minutes, and after $after seconds the app still plays")
+            if (!stopped) fail("Sleep timer", "The sleep timer was set to $minutes minutes, and after $after seconds the app still plays")
             else if (after < minutes * 60 - 15) note("It stopped after $after seconds, before the timer: ${current()}")
             else note("It stopped after $after seconds")
         }
+        // In the second between two episodes the silence was already there, and the next one started all the same
+        val touch = device.touches
+        for (look in 0 until 15) {
+            if (broken.isNotEmpty()) break
+            if (device.playing().isPlaying) { fail("Sleep timer", "The sleep timer had stopped playback, and $look seconds later the app plays: ${current()}"); break }
+            Thread.sleep(1000)
+        }
+        if (broken.isEmpty()) world.asleepAtTouch = touch
         journal.changedUpNext = true   // what was next may be in the player now, paused
         journal.expectPlaying = false
     }

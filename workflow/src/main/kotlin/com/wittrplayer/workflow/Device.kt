@@ -112,10 +112,14 @@ class Device(val serial: String, private val sdk: Sdk) {
     // ── What a user does ─────────────────────────────────────────────────────
 
     fun launch() { sh("monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1") }
-    fun tap(x: Int, y: Int) { sh("input tap $x $y") }
+    /** How often the user did something on the phone or its headset. Rotation, network, calls and time do not count. */
+    var touches = 0
+        private set
+
+    fun tap(x: Int, y: Int) { touches++; sh("input tap $x $y") }
     /** A finger as the hardware of the phone reports it. Only while the phone is upright. */
-    fun touch(x: Int, y: Int) { emu("event", "mouse", "$x", "$y", "0", "1"); emu("event", "mouse", "$x", "$y", "0", "0") }
-    fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, millis: Int = 300) { sh("input swipe $x1 $y1 $x2 $y2 $millis") }
+    fun touch(x: Int, y: Int) { touches++; emu("event", "mouse", "$x", "$y", "0", "1"); emu("event", "mouse", "$x", "$y", "0", "0") }
+    fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, millis: Int = 300) { touches++; sh("input swipe $x1 $y1 $x2 $y2 $millis") }
     fun back() { sh("input keyevent 4") }
     fun home() { sh("input keyevent 3") }
     fun type(text: String) { sh("input text '${text.replace(" ", "%s")}'") }
@@ -136,7 +140,7 @@ class Device(val serial: String, private val sdk: Sdk) {
      * The button of a headset, as a key that Android hands to the media session. Not `cmd media_session dispatch`: that sends the key
      * as a caller without a package name, which no headset is, and the media library of the app stops on it.
      */
-    fun headsetButton() { sh("input keyevent 79") }
+    fun headsetButton() { touches++; sh("input keyevent 79") }
 
     // ── What happens to a phone ──────────────────────────────────────────────
 
@@ -303,13 +307,27 @@ class Device(val serial: String, private val sdk: Sdk) {
         return found
     }
 
+    /** The processor time that the app has used so far. Null when it is not running. */
+    fun processorMillis(): Long? {
+        val fields = sh("cat /proc/${pid() ?: return null}/stat").substringAfterLast(')').trim().split(' ')
+        return ((fields.getOrNull(11)?.toLongOrNull() ?: return null) + (fields.getOrNull(12)?.toLongOrNull() ?: return null)) * 10
+    }
+
+    /** What Android keeps for itself at the edge of the screen: its buttons, or with gestures the strip with the thin line. */
+    class Navigation(val left: Int, val top: Int, val right: Int, val bottom: Int, val hasButtons: Boolean)
+
     /** Left, top, right and bottom of Android's own buttons on the screen. Null where there are none, only a thin line to swipe. */
-    fun navigationButtons(): List<Int>? {
-        val window = sh("dumpsys window windows").split(Regex("(?m)^\\s+Window #\\d+ ")).firstOrNull { "NavigationBar" in it.lineSequence().first() } ?: return null
+    fun navigationButtons(): List<Int>? = navigation()?.takeIf { it.hasButtons }?.let { listOf(it.left, it.top, it.right, it.bottom) }
+
+    /** Android 8 and 11 call the window "NavigationBar", later versions "Taskbar". */
+    fun navigation(): Navigation? {
+        val window = sh("dumpsys window windows").split(Regex("(?m)^\\s+Window #\\d+ ")).firstOrNull { w -> w.lineSequence().first().let { "NavigationBar" in it || " Taskbar}" in it } } ?: return null
         val frame = Regex("[fF]rame=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]").find(window) ?: return null
         val sides = frame.groupValues.drop(1).map { it.toInt() }
         val density = Regex("(\\d+)\\s*$").find(sh("wm density").trim())?.groupValues?.get(1)?.toIntOrNull() ?: return null
-        return sides.takeIf { minOf(it[2] - it[0], it[3] - it[1]) >= 40 * density / 160 }
+        val thickness = minOf(sides[2] - sides[0], sides[3] - sides[1])
+        if (thickness <= 0) return null
+        return Navigation(sides[0], sides[1], sides[2], sides[3], hasButtons = thickness >= 40 * density / 160)
     }
 
     /** How many players of the app are making sound at this moment. */
