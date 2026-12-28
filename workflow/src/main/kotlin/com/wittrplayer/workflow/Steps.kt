@@ -32,7 +32,7 @@ object Steps {
     }
 
     /** The list of podcasts, from My Episodes. */
-    private fun Run.openPodcasts() {
+    internal fun Run.openPodcasts() {
         goHome()
         for (attempt in 1..3) {
             tap("Podcasts")
@@ -77,7 +77,7 @@ object Steps {
         find("Episodes (*", wait)
     }
 
-    private fun Run.openSettings() {
+    internal fun Run.openSettings() {
         val screen = screen()
         if (!screen.hasDialog && screen.has("Back") && screen.has("Settings") && screen.top.any { it.text == "Playback" || it.text == "Interface" || it.text == "Downloads" }) return
         goHome()
@@ -98,7 +98,7 @@ object Steps {
         return (screen.descendants(row) + row).mapNotNull { it.text }.filter { it != title }
     }
 
-    private fun Run.checkShown(title: String, label: String) {
+    internal fun Run.checkShown(title: String, label: String) {
         Thread.sleep(600)
         val shown = shownIn(title)
         if (shown.none { it == label || it.startsWith(label) }) fail("Settings", "\"$title\" was set to \"$label\", and its row shows $shown")
@@ -107,11 +107,15 @@ object Steps {
     /** A setting with a list of choices, chosen on the Settings screen. [key] and [value] are what the app should then store. */
     fun choose(title: String, label: String, key: String, value: String) = Step("Settings: \"$title\" becomes \"$label\"") {
         openSettings()
+        scrollTo(title)
+        val stoodSo = shownIn(title).any { it == label }
         tap(title)
         tap(label)
         // A tap while the list of choices is still opening is lost: the list then stays open, and gets the tap again
         if (!waitUntil(3) { !screen().hasDialog }) tap(label)
         world.general[key] = value
+        // The app stores nothing for the choice that is its default already
+        if (stoodSo && stateNow()?.setting(key) == null) world.general.remove(key)
         checkShown(title, label)
     }
 
@@ -165,7 +169,8 @@ object Steps {
         Thread.sleep(1500)
     }
 
-    fun textSize(percent: Int) = Step("The text size of the phone becomes $percent%") { device.textSize(percent / 100.0) }
+    /** @param isBeforeStart the app was never opened yet, and so does not run afterwards */
+    fun textSize(percent: Int, isBeforeStart: Boolean = false) = Step("The text size of the phone becomes $percent%", leavesAppGone = isBeforeStart) { device.textSize(percent / 100.0) }
 
     fun rotate(isOnItsSide: Boolean) = Step(if (isOnItsSide) "The phone is turned on its side" else "The phone is turned upright again") {
         device.rotate(isOnItsSide)
@@ -212,6 +217,7 @@ object Steps {
         device.restart(::now)
         device.startLogcat(dir.resolve("logcat.txt"), isFresh = false)
         if (isSlow) device.slow(true)
+        reachDirectory()
         world.isInCall = false
     }
 
@@ -319,7 +325,7 @@ object Steps {
         if (!episode.isDownloaded && world.net != Net.WIFI) { note("The episode would stream"); return@Step }
         note(episode.toString())
         journal.positionMoved += episode.id
-        if (screen().has("Play")) tap("Play")
+        if (screen().has("Play")) pressPlay()
         val seconds = (world.general["skip_forward_seconds"] ?: "30").toInt()
         for (press in 0 until 14) {
             if (stateNow()?.current != episode.id || episode.duration - device.playing().position <= seconds * 1000 + 6000) break
@@ -342,14 +348,17 @@ object Steps {
     // ── Listening ────────────────────────────────────────────────────────────
 
     /** "Mobile data": the app asks before it streams. The user says yes or no. */
-    private fun Run.answerMobileData(episode: Ep, saysYes: Boolean): Boolean {
+    internal fun Run.answerMobileData(episode: Ep, saysYes: Boolean): Boolean {
         if (!has("Mobile data", 2)) return true
-        if (saysYes) { tap("Stream"); world.streamConfirmed += episode.id } else tap("Cancel")
-        note("The app asked about mobile data; the user said ${if (saysYes) "stream" else "cancel"}")
+        // The question names its episode. It is not the one that was tapped when the episode before it ended at that moment
+        val question = screen().top.firstNotNullOfOrNull { n -> n.text?.takeIf { "is not downloaded" in it } }.orEmpty()
+        val asked = stateNow()?.episodes?.filter { "\"${it.title}\"" in question }.orEmpty().let { all -> all.firstOrNull { it.id == episode.id } ?: all.firstOrNull() } ?: episode
+        if (saysYes) { tap("Stream"); world.streamConfirmed += asked.id } else tap("Cancel")
+        note("The app asked about mobile data${if (asked.id == episode.id) "" else " for $asked"}; the user said ${if (saysYes) "stream" else "cancel"}")
         return saysYes
     }
 
-    private fun Run.expectAfterPlay(episode: Ep, wasAllowed: Boolean) {
+    internal fun Run.expectAfterPlay(episode: Ep, wasAllowed: Boolean) {
         Thread.sleep(2500)
         journal.expectPlaying = when {
             !wasAllowed -> null
@@ -452,7 +461,7 @@ object Steps {
         note(episode.toString())
         journal.positionMoved += episode.id
         val needsNet = !episode.isDownloaded && world.net != Net.WIFI
-        if (screen().has("Play") && !needsNet) tap("Play")
+        if (screen().has("Play") && !needsNet) pressPlay()
         val seconds = (world.general["skip_forward_seconds"] ?: "30").toInt()
         for (press in 0 until 14) {
             if (stateNow()?.current != episode.id || episode.duration - device.playing().position <= seconds * 1000 + 4000) break
@@ -473,7 +482,7 @@ object Steps {
     private fun Run.fromMyEpisodes(pick: Int, state: AppState, suits: (Ep) -> Boolean = { true }): Ep? =
         state.myEpisodes.mapNotNull { state.byId[it] }.filter(suits).takeIf { it.isNotEmpty() }?.let { it[pick % it.size] }
 
-    private fun menuStep(words: String, item: String, pick: Int, suits: (Ep) -> Boolean = { true }, then: Run.(Ep) -> Unit) = Step(words) {
+    internal fun menuStep(words: String, item: String, pick: Int, suits: (Ep) -> Boolean = { true }, then: Run.(Ep) -> Unit) = Step(words) {
         goHome()
         val state = stateNow() ?: throw RigProblem("The app is not running")
         val episode = fromMyEpisodes(pick, state, suits)
@@ -482,6 +491,8 @@ object Steps {
         tap(menuOf(episode.title))
         Thread.sleep(700)
         if (!has(item, 3)) { note("Its menu has no \"$item\""); device.back(); return@Step }
+        // An episode that ends at this moment leaves the list, and its menu goes with its card
+        if (screen().find(item) == null) { note("The menu closed: $episode is now ${stateNow()?.byId?.get(episode.id)}"); return@Step }
         tap(item)
         then(episode)
     }

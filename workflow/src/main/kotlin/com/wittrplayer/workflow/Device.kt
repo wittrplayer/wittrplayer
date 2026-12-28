@@ -102,10 +102,19 @@ class Device(val serial: String, private val sdk: Sdk) {
 
     fun pid(): String? = sh("pidof $PACKAGE").trim().takeIf { it.isNotEmpty() }
 
+    /**
+     * Newer versions of Android freeze an app that is in the background with nothing to do. It answers nobody until it is opened or has
+     * work again, and nothing is wrong with it.
+     */
+    fun isFrozen(): Boolean = sh("dumpsys activity processes").split("*APP*")
+        .any { app -> ":$PACKAGE/" in app.lineSequence().first() && "isFrozen=true" in app }
+
     // ── What a user does ─────────────────────────────────────────────────────
 
     fun launch() { sh("monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1") }
     fun tap(x: Int, y: Int) { sh("input tap $x $y") }
+    /** A finger as the hardware of the phone reports it. Only while the phone is upright. */
+    fun touch(x: Int, y: Int) { emu("event", "mouse", "$x", "$y", "0", "1"); emu("event", "mouse", "$x", "$y", "0", "0") }
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, millis: Int = 300) { sh("input swipe $x1 $y1 $x2 $y2 $millis") }
     fun back() { sh("input keyevent 4") }
     fun home() { sh("input keyevent 3") }
@@ -118,8 +127,10 @@ class Device(val serial: String, private val sdk: Sdk) {
 
     /** Puts the keyboard away when it is up, as a user does before reaching for what it covers. */
     fun hideKeyboard() {
-        if ("mInputShown=true" in sh("dumpsys input_method | grep -m1 mInputShown")) { back(); Thread.sleep(800) }
+        if (isKeyboardUp()) { back(); Thread.sleep(800) }
     }
+
+    fun isKeyboardUp(): Boolean = "mInputShown=true" in sh("dumpsys input_method | grep -m1 mInputShown")
 
     /**
      * The button of a headset, as a key that Android hands to the media session. Not `cmd media_session dispatch`: that sends the key
@@ -155,7 +166,8 @@ class Device(val serial: String, private val sdk: Sdk) {
     fun setClock(millis: Long) {
         sh("settings put global auto_time 0")
         val text = DateTimeFormatter.ofPattern("MMddHHmmyyyy.ss").format(Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC))
-        sh("date -u $text; am broadcast -a android.intent.action.TIME_SET >/dev/null")
+        // Every program on the phone hears of it, one after the other, and Android waits for the busiest
+        sh("date -u $text; am broadcast -a android.intent.action.TIME_SET >/dev/null", seconds = 240)
     }
 
     fun clock(): Long = sh("date +%s").trim().toLongOrNull()?.times(1000) ?: throw RigProblem("The device does not tell the time")
@@ -227,6 +239,34 @@ class Device(val serial: String, private val sdk: Sdk) {
     /** Ends the app as Android does with one that the user closed and that it needs the memory of. Nothing of it runs afterwards. */
     fun stopApp() { sh("am force-stop $PACKAGE") }
 
+    /** Taps what says one of [labels] in a window of Android itself. False when there is none. */
+    fun tapText(vararg labels: String): Boolean {
+        repeat(12) {
+            val dump = textsOnScreen()
+            for (label in labels) {
+                val node = Regex("<node [^>]*text=\"${Regex.escape(label)}\"[^>]*>").find(dump)?.value ?: continue
+                val b = Regex("bounds=\"\\[(\\d+),(\\d+)]\\[(\\d+),(\\d+)]").find(node)?.groupValues?.drop(1)?.map { it.toInt() } ?: continue
+                tap((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+                Thread.sleep(1500)
+                return true
+            }
+            Thread.sleep(800)
+        }
+        return false
+    }
+
+    /** The user swipes the app out of the list of recent apps. */
+    fun swipeAway() {
+        home()
+        Thread.sleep(800)
+        val lines = sh("dumpsys activity recents").lines()
+        val at = lines.indexOfFirst { "Recent #" in it && ":$PACKAGE" in it || "Recent #" in it && "=$PACKAGE" in it }
+        val task = if (at < 0) null else lines.drop(at).take(40).firstNotNullOfOrNull { Regex("(?:rootTaskId|[sS]tackId)=(\\d+)").find(it)?.groupValues?.get(1) }
+        if (task == null) throw RigProblem("The app is not in the list of recent apps")
+        sh("am stack remove $task")
+        Thread.sleep(1500)
+    }
+
     /** The texts on screen as Android itself reports them, for when the app's own hook is not to be asked. */
     fun textsOnScreen(): String = adb("exec-out", "uiautomator", "dump", "/dev/tty", seconds = 40)   // not through a file: the storage may be full
 
@@ -261,6 +301,15 @@ class Device(val serial: String, private val sdk: Sdk) {
             if (!found.exists || state == 3) found = Playing(state == 3, position, speed, true)
         }
         return found
+    }
+
+    /** Left, top, right and bottom of Android's own buttons on the screen. Null where there are none, only a thin line to swipe. */
+    fun navigationButtons(): List<Int>? {
+        val window = sh("dumpsys window windows").split(Regex("(?m)^\\s+Window #\\d+ ")).firstOrNull { "NavigationBar" in it.lineSequence().first() } ?: return null
+        val frame = Regex("[fF]rame=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]").find(window) ?: return null
+        val sides = frame.groupValues.drop(1).map { it.toInt() }
+        val density = Regex("(\\d+)\\s*$").find(sh("wm density").trim())?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return sides.takeIf { minOf(it[2] - it[0], it[3] - it[1]) >= 40 * density / 160 }
     }
 
     /** How many players of the app are making sound at this moment. */

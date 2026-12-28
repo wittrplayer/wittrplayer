@@ -24,6 +24,17 @@ class Journal {
     /** Episodes whose position the user moved. */
     val positionMoved = HashSet<Long>()
     var changedUpNext = false
+    /** The user put episodes in My Episodes, or in another order. */
+    var changedMyEpisodes = false
+    /** Podcasts and folders that the user removed. */
+    val removed = HashSet<Long>()
+    /** The user asked for the clean-up of all downloads, so the limits hold for every podcast right away. */
+    var cleanedUp = false
+    /** The whole library was replaced, or the app itself: what was before says nothing. The step compares for itself. */
+    var isNewLibrary = false
+    /** The phone when the step began. */
+    var netBefore = Net.WIFI
+    var wasStorageFull = false
     var refreshedByHand = false
     /** What the step should leave: playing, not playing, or null when the rig cannot know. */
     var expectPlaying: Boolean? = null
@@ -47,12 +58,16 @@ class World {
     var playedAs: String? = null
     /** When a download was first seen waiting although nothing stood in its way, in the time of the PC. */
     val waitingSince = HashMap<Long, Long>()
+    /** How many downloads there were at that moment: a queue that moves on is not stuck. */
+    var downloads = 0
+    /** An older version of the app is installed. The rules are about the version of today, so they wait until it is updated. */
+    var isOldApp = false
 }
 
 /** One run: a persona, a number, a device. It has the hands of the user ([tap], [scrollTo]) and the eyes of the rig ([state]). */
 class Run(
     val number: Int, val persona: Persona, val label: String, val isSlow: Boolean, val device: Device, val dir: File, val apk: String,
-    val days: Int?
+    val days: Int?, private val directory: Directory? = null
 ) {
     /** Everything random in a run comes from its number and the name of its persona, and from nothing else. */
     private val seed = number * 1_000_003L + persona.name.fold(7L) { sum, c -> sum * 31 + c.code }
@@ -60,7 +75,7 @@ class Run(
     val world = World()
     var journal = Journal()
     private var offset = 0L
-    val server = FakeServer(Random(seed xor 0x5DEECE66DL), persona.podcasts(Random(seed + 1)), ::now) { world.net }
+    val server = FakeServer(Random(seed xor 0x5DEECE66DL), persona.podcasts(Random(seed + 1)), persona.catalogue, ::now) { world.net }
     val broken = mutableListOf<Broken>()
     /** Broken rules about looks. The run goes on after one, and each is reported once. */
     val flaws = mutableListOf<Broken>()
@@ -68,6 +83,15 @@ class Run(
     private val steps = dir.resolve("steps.txt")
     var before: AppState? = null
     private var logcatRead = 0L
+
+    val picker = Picker(this)
+
+    /** The way of the device to the podcast directory, which a restart takes away. */
+    fun reachDirectory() {
+        if (directory == null) return
+        if (server.directoryPort == 0) server.openDirectory(directory.tls())
+        directory.reach(device, server.directoryPort)
+    }
 
     /** The time of the run: that of the PC, plus the days that passed. */
     fun now() = System.currentTimeMillis() + offset
@@ -129,11 +153,22 @@ class Run(
         throw RigProblem("The app does not come to the front")
     }
 
+    /** The next episode of a list may ask to stream at any moment, also when the user is busy with something else, who then says no. */
+    private fun cancelsStream(screen: Screen): Boolean {
+        if (!screen.hasDialog || !screen.has("Mobile data") || !screen.has("Stream")) return false
+        tap(screen.find("Cancel") ?: return false)
+        note("The app asked about mobile data in the middle of this; the user said cancel")
+        journal.expectPlaying = null
+        Thread.sleep(1000)
+        return true
+    }
+
     /** Waits until the screen says [label]. */
     fun find(label: String, seconds: Int = 10): Node {
         var screen = screen()
         repeat(seconds * 2) {
             screen.find(label)?.let { return it }
+            cancelsStream(screen)
             Thread.sleep(500)
             screen = screen()
         }
@@ -156,9 +191,15 @@ class Run(
         Thread.sleep(if (isSlow) 900 else 500)
     }
 
-    /** A place of [node] that a finger can reach: not under the mini player. */
-    private fun isReachable(screen: Screen, node: Node): Boolean {
+    /** A place of [node] that a finger can reach: not under the mini player, and not under Android's buttons as long as its list can move on. */
+    internal fun isReachable(screen: Screen, node: Node): Boolean {
         if (node.height < 12) return false
+        val list = screen.ancestors(node).firstOrNull { it.scroll != null }
+        // Asking Android where its buttons are takes a moment, so only for what is near the lower end
+        if (list != null && list.scroll!!.first < list.scroll.second && node.y > list.top + list.height * 85 / 100) {
+            val buttons = device.navigationButtons()
+            if (buttons != null && node.x in buttons[0]..buttons[2] && node.y in buttons[1]..buttons[3]) return false
+        }
         val player = screen.tagged("mini_player") ?: return true
         // The full player, a dialog and an open panel lie over the mini player
         if (screen.tagged("player_sheet") != null || screen.hasDialog || screen.has("Close panel")) return true
@@ -191,7 +232,7 @@ class Run(
     }
 
     /** The screen once its list has stopped moving: a tap on a list that still runs on only stops it. */
-    private fun screenAtRest(): Screen {
+    internal fun screenAtRest(): Screen {
         var screen = screen()
         repeat(8) {
             Thread.sleep(350)
@@ -202,37 +243,115 @@ class Run(
         return screen
     }
 
-    /** Scrolls the list on screen until it shows [label], first down to its end and then back up to its start. */
+    /**
+     * Scrolls the list on screen until it shows [label], first down to its end and then back up to its start. What shows but cannot be
+     * tapped, because the edge of the list or the mini player covers it, is brought into the clear the way that it needs to go.
+     */
     fun scrollTo(label: String, seconds: Int = 10, inList: Boolean = false): Node {
         fun Screen.shows(label: String) = if (inList) inList(this, label) else find(label)
         // First a moment for it to appear by itself, as long as there is nothing to scroll
         waitUntil(seconds) { screen().let { s -> s.shows(label) != null || s.top.any { it.scroll != null && it.scroll.second > 0 } } }
         var screen = screenAtRest()
         val trail = StringBuilder()
+        var nudges = 0
         for (direction in listOf(1, -1)) {
-            for (stroke in 0 until 40) {
-                screen.shows(label)?.takeIf { isReachable(screen, it) }?.let { return it }
+            for (stroke in 0 until 150) {
+                val node = screen.shows(label)
+                if (node != null && isReachable(screen, node)) return node
+                if (node == null && cancelsStream(screen)) { screen = screenAtRest(); continue }
                 val list = listIn(screen)
                     ?: throw RigProblem("Nothing on screen says \"$label\", and nothing scrolls. It says: ${screen.words()}")
                 val (at, end) = list.scroll!!
-                val isFound = screen.shows(label) != null
-                trail.append(if (direction == 1) " v" else " ^").append(at.toInt()).append('/').append(end.toInt())
-                if (!isFound && ((direction == 1 && at >= end) || (direction == -1 && at <= 0.0))) break
-                // A short stroke in the upper part of the list: clear of the mini player, and never far enough to pass an item by
-                val from = list.top + list.height * 55 / 100
-                val to = list.top + list.height * 25 / 100
-                if (direction == 1) device.swipe(list.x, from, list.x, to, 600) else device.swipe(list.x, to, list.x, from, 600)
+                if (node != null) {
+                    // It is there and cannot be tapped: where it lies says why
+                    trail.append(" !").append(at.toInt()).append('/').append(end.toInt()).append(':').append(node.top).append('-').append(node.bottom)
+                    if (nudges++ >= 12) throw RigProblem("\"$label\" is on screen and does not come where it can be tapped (${trail.trim()})")
+                    drag(list, isDown = node.y > list.y, percent = 20)
+                } else {
+                    trail.append(if (direction == 1) " v" else " ^").append(at.toInt()).append('/').append(end.toInt())
+                    if ((direction == 1 && at >= end) || (direction == -1 && at <= 0.0)) break
+                    // Near its start a list that is pulled down far looks for new episodes, so the last strokes are short
+                    if (direction == 1) drag(list, isDown = true, percent = 30, millis = 600)
+                    else drag(list, isDown = false, percent = if (at < 1000) 12 else 30, millis = 600)
+                }
                 screen = screenAtRest()
             }
         }
         throw RigProblem("Nothing on screen says \"$label\", also after scrolling (${trail.trim()}). It says: ${screen.words()}")
     }
 
+    /**
+     * Moves [list] by [percent] of its height, towards its end ([isDown]) or its start: in its upper part, clear of the mini player. The
+     * finger is slow, so that the list does not run on and pass what is looked for.
+     */
+    private fun drag(list: Node, isDown: Boolean, percent: Int, millis: Int = 900) {
+        val low = list.top + list.height * (25 + percent) / 100
+        val high = list.top + list.height * 25 / 100
+        if (isDown) device.swipe(list.x, low, list.x, high, millis) else device.swipe(list.x, high, list.x, low, millis)
+    }
+
+    /** The list on screen moves on by a third of its height. False at its end. */
+    fun scrollOn(): Boolean {
+        val list = listIn(screenAtRest()) ?: return false
+        if (list.scroll!!.first >= list.scroll.second) return false
+        drag(list, isDown = true, percent = 30)
+        screenAtRest()
+        return true
+    }
+
+    /** Presses "Play" when nothing plays. Between two episodes that button shows for a moment too, and is gone before a finger is there. */
+    fun pressPlay() {
+        if (waitUntil(3) { device.playing().isPlaying }) return
+        screen().find("Play")?.let(::tap)
+        Thread.sleep(500)
+    }
+
+    /** The keyboard may come by itself, and pushes a window with a field up: a tap where the field was would close that window. */
+    private fun atRest(field: () -> Node): Node {
+        var at = field()
+        repeat(8) {
+            Thread.sleep(400)
+            val now = field()
+            if (now.top == at.top && now.bottom == at.bottom) return now
+            at = now
+        }
+        return at
+    }
+
+    /** Puts [text] in the place of what the field says that now says [was], and looks whether it came through. */
+    fun typeOver(was: String, text: String) {
+        fun fields() = screen().top.filter { it.isEditable }
+        val place = fields().indexOfLast { it.text == was }
+        if (place < 0) throw RigProblem("There is no field that says \"$was\"")
+        fun field() = fields().getOrNull(place) ?: throw RigProblem("The field that said \"$was\" is gone")
+        for (attempt in 1..4) {
+            if (attempt == 1 || !device.isKeyboardUp()) {
+                tap(atRest(::field))
+                Thread.sleep(if (isSlow) 2000 else 600)
+            }
+            device.clearField(field().text?.length ?: 0)
+            device.type(text)
+            if (waitUntil(5) { field().text == text }) break
+        }
+        if (field().text != text) throw RigProblem("\"$text\" was typed, and the field says \"${field().text}\"")
+        device.hideKeyboard()
+    }
+
     fun type(text: String) {
-        val field = screen().top.lastOrNull { it.isEditable } ?: throw RigProblem("There is no field to type in")
-        tap(field)
-        Thread.sleep(600)
-        device.type(text)
+        fun field() = screen().top.lastOrNull { it.isEditable } ?: throw RigProblem("There is no field to type in")
+        val was = field().text.orEmpty()
+        // A slow phone gives the field the keyboard later than the tap, and what is typed before that is lost
+        for (attempt in 1..4) {
+            // With the keyboard up the field has the cursor, and on a small screen a tap could land on a key
+            if (attempt == 1 || !device.isKeyboardUp()) {
+                tap(atRest(::field))
+                Thread.sleep(if (isSlow) 2000 else 600)
+            }
+            field().text.orEmpty().let { if (it != was) device.clearField(it.length) }
+            device.type(text)
+            if (waitUntil(5) { text in field().text.orEmpty() }) break
+        }
+        if (text !in field().text.orEmpty()) throw RigProblem("\"$text\" was typed, and the field says \"${field().text}\"")
         Thread.sleep(600)
         device.hideKeyboard()
     }
@@ -245,7 +364,12 @@ class Run(
             val isHome = !screen.hasDialog && screen.tagged("player_sheet") == null && !screen.has("Close panel") && !screen.has("Back") &&
                 screen.has("My Episodes")
             if (isHome) return
-            if (screen.top.isEmpty()) openApp() else device.back()
+            if (screen.top.isEmpty()) openApp() else {
+                device.back()
+                // A slow phone needs a moment for it, and a second "Back" too early would leave the app. Times and numbers change by themselves
+                fun Screen.names() = top.mapNotNull { it.label }.filter { name -> name.none(Char::isDigit) }.toSet()
+                waitUntil(if (isSlow) 6 else 3) { screen().names() != screen.names() }
+            }
             Thread.sleep(800)
         }
         throw RigProblem("No way back to My Episodes. The screen says: ${screen().words()}")
@@ -271,7 +395,7 @@ class Run(
             }
             // The row is below the screen or behind the mini player: the list has to come up a little, slowly, so that it does not run on
             val list = listIn(screen) ?: return null
-            device.swipe(list.x, list.top + list.height * 50 / 100, list.x, list.top + list.height * 35 / 100, 900)
+            drag(list, isDown = true, percent = 15)
             screenAtRest()
         }
         return null
@@ -325,6 +449,9 @@ class Run(
             }
             if ("ANR in ${Device.PACKAGE}" in line) found += "The app froze (Android: \"not responding\")"
         }
+        // Android 11 and later write down who asks to hear about the network. The app needs that a few times, not all the time
+        val busiest = lines.filter { "requestNetwork for uid" in it && ("RequestorPackageName: ${Device.PACKAGE}]" in it || "RequestorPkg: ${Device.PACKAGE}" in it) }.groupingBy { it.take(11) }.eachCount().values.maxOrNull() ?: 0
+        if (busiest > 300) flaw("Quiet", "network", "The app asked Android $busiest times in one minute to be told about the network")
         return found
     }
 }

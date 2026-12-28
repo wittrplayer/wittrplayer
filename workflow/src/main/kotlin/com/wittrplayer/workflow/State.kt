@@ -27,6 +27,11 @@ class Ep(private val o: JsonObject) {
     val mobileAllowed get() = o.long("downloadMobileAllowed") == 1L
     val isInMyEpisodes get() = o.long("isInMyEpisodes") == 1L
     val error get() = o.text("downloadError")
+    val playbackError get() = o.text("playbackError")
+    fun own(column: String): JsonElement? = o.get(column)?.takeIf { !it.isJsonNull }
+    val isStarred get() = o.long("isStarred") == 1L
+    /** Its place in a folder, such as "CD1/02.wav". */
+    val filePath get() = o.text("filePath")
     override fun toString() = "\"${title.take(40)}\" (episode $id)"
 }
 
@@ -39,7 +44,11 @@ class Fd(private val o: JsonObject) {
     val lastUpdated get() = o.long("lastUpdated")
     val hasFailed get() = o.long("lastUpdateFailed") == 1L
     val autoUpdate get() = o.get("autoUpdate")?.asLong != 0L
-    val strategy get() = o.text("downloadStrategy") ?: "GLOBAL"
+    /** A folder on the phone, or a book in it. Its episodes are the user's own files. */
+    val isFolder get() = o.long("isVirtualFeed") == 1L
+    val folder get() = o.get("inFolder")?.takeIf { !it.isJsonNull }?.asLong
+    val lastPlayed get() = o.long("lastPlayedEpisodeId")
+    val category get() = o.long("primaryCategoryId")
     fun own(column: String): JsonElement? = o.get(column)?.takeIf { !it.isJsonNull }
 }
 
@@ -47,6 +56,9 @@ class Fd(private val o: JsonObject) {
 class AppState(val json: JsonObject) {
     private val tables = json.getAsJsonObject("tables")
     private fun rows(name: String): List<JsonObject> = tables.getAsJsonArray(name)?.map { it.asJsonObject }.orEmpty()
+
+    /** Every row of a table of the app, for what has no property here. */
+    fun table(name: String): List<JsonObject> = rows(name)
 
     val episodes: List<Ep> = rows("episodes").map(::Ep)
     val byId: Map<Long, Ep> = episodes.associateBy { it.id }
@@ -73,6 +85,9 @@ class AppState(val json: JsonObject) {
         current = items.firstOrNull { it.long("position") == at }?.long("episodeId")
         waiting = items.filter { it.long("position") > at }.map { it.long("episodeId") }
     }
+
+    private val feedsById = feeds.associateBy { it.id }
+    fun feed(episode: Ep): Fd? = feedsById[episode.feedId]
 
     fun setting(key: String): String? = settings.get(key)?.asString
 

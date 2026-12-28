@@ -16,10 +16,13 @@ class Spec(val number: Int, val persona: Persona, val kind: Kind, val isSlow: Bo
 
 object Runner {
 
-    fun execute(spec: Spec, device: Device, out: File, apk: String): Result {
+    /** What some personas need and others do not. */
+    class Extras(val directory: Directory, val oldApp: OldApp)
+
+    fun execute(spec: Spec, device: Device, out: File, apk: String, extras: Extras): Result {
         val dir = out.resolve(spec.name).apply { deleteRecursively(); mkdirs() }
         val started = System.currentTimeMillis()
-        val run = Run(spec.number, spec.persona, spec.name, spec.isSlow, device, dir, apk, spec.days)
+        val run = Run(spec.number, spec.persona, spec.name, spec.isSlow, device, dir, apk, spec.days, extras.directory.takeIf { spec.persona.usesDirectory })
         val plan = spec.persona.plan(run.random, run.server.podcasts, spec.days)
         dir.resolve("plan.txt").writeText(buildString {
             appendLine("Run ${spec.number} of the ${spec.persona.name}, on ${spec.kind}${if (spec.isSlow) ", slow" else ""}")
@@ -36,9 +39,9 @@ object Runner {
         var checked = 0
         var isGone = false
         try {
-            prepare(run, apk)
+            prepare(run, if (spec.persona.startsWithOldApp) extras.oldApp.apk().path else apk)
             for (step in plan) {
-                run.journal = Journal()
+                run.journal = Journal().apply { netBefore = run.world.net; wasStorageFull = run.world.isStorageFull }
                 val from = System.currentTimeMillis()
                 run.stepLine("${done + 1}. ${step.words}")
                 step.action(run)
@@ -46,15 +49,19 @@ object Runner {
                 run.crashes().forEach { run.fail("Alive", it) }
                 // After the app was killed or the phone restarted, the app stays away until a step opens it
                 if (after == null && !step.leavesAppGone && !isGone) {
-                    run.fail("Alive", if (device.pid() == null) "The app is not running any more" else "The app does not answer")
+                    if (device.isFrozen()) run.note("Android has frozen the app, which has nothing to do in the background")
+                    else run.fail("Alive", if (device.pid() == null) "The app is not running any more" else "The app does not answer")
                 }
-                if (after != null) {
+                if (run.world.isOldApp) {
+                    checked = run.server.requests.size
+                    run.before = null
+                } else if (after != null) {
                     val served = run.server.requests.toList()
-                    Rules.check(run, run.before, after, served.drop(checked))
+                    Rules.check(run, run.before.takeUnless { run.journal.isNewLibrary }, after, served.drop(checked))
                     checked = served.size
                     run.before = after
                 }
-                Rules.playing(run, after)
+                if (!run.world.isOldApp) Rules.playing(run, after)
                 if (run.world.isStorageFull && after != null) run.note("Free storage: ${after.free / 1_048_576} MB")
                 run.note("${(System.currentTimeMillis() - from) / 1000} s")
                 isGone = after == null
@@ -92,9 +99,14 @@ object Runner {
         val device = run.device
         device.stopLogcat()
         runCatching { device.callEnds() }
-        device.sh("pm uninstall ${Device.PACKAGE}; rm -rf /sdcard/Download/WittrPlayer")
+        device.sh("pm uninstall ${Device.PACKAGE}; rm -rf /sdcard/Download/WittrPlayer /sdcard/${Picker.FOLDER}; mkdir -p /sdcard/${Picker.FOLDER}")
+        // Android goes on listing the backups of the last run after that, and refuses new ones of the same name
+        device.sh("content delete --uri content://media/external/file --where _data\\ LIKE\\ \\'%/Download/WittrPlayer/%\\'")
         device.freeStorage()
         device.slow(false)
+        // The speech engine of the Android 8 image crashes when it is asked to speak, and Android 8 says so in a dialog whatever the
+        // setting below. Without it the app finds no speech, as on the image of Android 11
+        if (device.api < 28) device.sh("pm disable-user --user 0 com.svox.pico; am force-stop com.svox.pico")
         // Without Android's own dialogs: "Pixel Launcher isn't responding" of a just started emulator lies over the app and takes the
         // taps. A freeze of the app is still seen, in Android's log.
         device.sh(
@@ -106,6 +118,12 @@ object Runner {
         device.net(Net.WIFI)
         val installed = device.adb("install", "-r", "-g", apk, seconds = 300)
         if ("Success" !in installed) throw RigProblem("The app could not be installed: ${installed.lines().lastOrNull()}")
+        run.world.isOldApp = run.persona.startsWithOldApp
+        if (!run.persona.allowsNotifications && device.api >= 33) {
+            device.sh("pm revoke ${Device.PACKAGE} android.permission.POST_NOTIFICATIONS; pm clear-permission-flags ${Device.PACKAGE} android.permission.POST_NOTIFICATIONS user-set user-fixed")
+        }
+        run.picker.forget()
+        run.reachDirectory()
         device.startLogcat(run.dir.resolve("logcat.txt"), isFresh = true)
         if (run.isSlow) {
             device.slow(true)
@@ -119,6 +137,7 @@ object Runner {
         run.device.stopLogcat()
         run.device.slow(false)
         run.device.freeStorage()
+        run.device.sh("rm -rf /sdcard/${Picker.FOLDER}")
         runCatching { run.device.callEnds() }
     }
 

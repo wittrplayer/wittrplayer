@@ -1,11 +1,15 @@
 package com.wittrplayer.workflow
 
 import com.sun.net.httpserver.HttpExchange
+import com.google.gson.Gson
 import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URLDecoder
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -14,6 +18,7 @@ import java.util.Locale
 import java.util.Random
 import java.util.concurrent.Executors
 import javax.imageio.ImageIO
+import javax.net.ssl.SSLContext
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -27,6 +32,9 @@ class Episode(val podcast: Int, val n: Int, val title: String, val published: Lo
 /** How a feed answers. */
 enum class FeedMode { OK, FAILS, HANGS, SLOW }
 
+/** How the audio is served. BREAKS: the connection is cut after a few seconds of audio. FAILS: the server has a problem. GONE: it is not there. */
+enum class AudioMode { OK, BREAKS, FAILS, GONE }
+
 /** A made-up podcast. */
 class Podcast(val k: Int, val title: String, val colour: Int) {
     val episodes = mutableListOf<Episode>()
@@ -35,6 +43,8 @@ class Podcast(val k: Int, val title: String, val colour: Int) {
     @Volatile var hasMoved = false
     val firstPath get() = "/p$k/feed.xml"
     val path get() = if (hasMoved) "/new/p$k/feed.xml" else firstPath
+    /** An address of long ago, where nothing is any more. The directory knows the one of now. */
+    val lostPath get() = "/lost/p$k/feed.xml"
 }
 
 /** One request of the app, as the server saw it. */
@@ -44,12 +54,13 @@ class Request(val at: Long, val method: String, val path: String, val range: Str
  * The fake podcast server of one run. It listens on the PC itself only; an emulator reaches the PC at 10.0.2.2. Everything it serves
  * is made up, and it writes down every request, with the connection that the device had at that moment.
  */
-class FakeServer(random: Random, podcasts: Int, private val now: () -> Long, private val net: () -> Net) {
+class FakeServer(random: Random, podcasts: Int, catalogue: IntRange, private val now: () -> Long, private val net: () -> Net) {
     val podcasts = mutableListOf<Podcast>()
     val requests: MutableList<Request> = Collections.synchronizedList(mutableListOf())
     /** Slow mode: every answer waits this long, and audio comes at this many bytes a second (0 is as fast as it goes). */
     @Volatile var latency = 0L
     @Volatile var bytesPerSecond = 0
+    @Volatile var audio = AudioMode.OK
     private val words = Words(random)
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 50)
     val port: Int get() = server.address.port
@@ -60,7 +71,7 @@ class FakeServer(random: Random, podcasts: Int, private val now: () -> Long, pri
         repeat(podcasts) { k ->
             val podcast = Podcast(k + 1, words.podcast(), random.nextInt(0xFFFFFF))
             // A back catalogue: more than any "keep" limit of a persona, one episode a day back from yesterday
-            val count = 6 + random.nextInt(10)
+            val count = catalogue.first + random.nextInt(catalogue.last - catalogue.first + 1)
             for (i in count downTo 1) publish(podcast, now() - i * DAY + random.nextInt(6 * 3600) * 1000L, random)
             this.podcasts += podcast
         }
@@ -69,7 +80,49 @@ class FakeServer(random: Random, podcasts: Int, private val now: () -> Long, pri
         server.start()
     }
 
-    fun stop() = server.stop(0)
+    private var directory: HttpsServer? = null
+    /** The port of [openDirectory], or 0 while it is closed. */
+    val directoryPort: Int get() = directory?.address?.port ?: 0
+
+    /** The podcast directory that the app searches, with the podcasts of this server in it. See [Directory] for how a device gets here. */
+    fun openDirectory(tls: SSLContext) {
+        directory = HttpsServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 50).apply {
+            httpsConfigurator = HttpsConfigurator(tls)
+            executor = Executors.newCachedThreadPool { Thread(it, "fake-directory").apply { isDaemon = true } }
+            createContext("/") { exchange -> runCatching { answerSearch(exchange) }; exchange.close() }
+            start()
+        }
+    }
+
+    private fun answerSearch(exchange: HttpExchange) {
+        val query = exchange.requestURI.rawQuery.orEmpty().split('&').associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+        requests.add(Request(now(), exchange.requestMethod, "/directory" + exchange.requestURI.path, null, net(), 200))
+        if (latency > 0) Thread.sleep(latency)
+        val asked = query["term"]?.lowercase()?.split(Regex("\\W+"))?.filter { it.length > 2 }
+        val ids = query["id"]?.split(',')?.mapNotNull { it.toIntOrNull() }
+        val found = podcasts.filter { p ->
+            if (ids != null) p.k in ids else asked != null && asked.isNotEmpty() && asked.all { it in p.title.lowercase() }
+        }
+        val results = found.map { p ->
+            val newest = p.episodes.maxByOrNull { it.published }
+            if (query["entity"] == "podcastEpisode") mapOf(
+                "wrapperType" to "podcastEpisode", "collectionId" to p.k, "trackName" to newest?.title,
+                "releaseDate" to newest?.let { Instant.ofEpochMilli(it.published / 1000 * 1000).toString() }
+            ) else mapOf(
+                "wrapperType" to "track", "collectionId" to p.k, "trackName" to p.title, "artistName" to "The rig", "feedUrl" to base + p.path,
+                "artworkUrl100" to "$base/p${p.k}/art.png"
+            )
+        }
+        val body = Gson().toJson(mapOf("resultCount" to results.size, "results" to results)).toByteArray()
+        exchange.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+        exchange.sendResponseHeaders(200, body.size.toLong())
+        exchange.responseBody.use { it.write(body) }
+    }
+
+    fun stop() {
+        server.stop(0)
+        directory?.stop(0)
+    }
 
     fun publish(podcast: Podcast, at: Long, random: Random): Episode {
         val n = (podcast.episodes.maxOfOrNull { it.n } ?: 0) + 1
@@ -97,6 +150,12 @@ class FakeServer(random: Random, podcasts: Int, private val now: () -> Long, pri
             }
             exchange.sendResponseHeaders(status, if (body.isEmpty()) -1 else body.size.toLong())
             if (body.isEmpty()) return
+            if (audio == AudioMode.BREAKS && type.startsWith("audio")) {
+                // A promise of the whole file, eight seconds of it, and then nothing: the connection closes under the app
+                exchange.responseBody.write(body, 0, minOf(body.size, 8 * Tone.RATE))
+                exchange.responseBody.flush()
+                return
+            }
             val rate = bytesPerSecond
             exchange.responseBody.use { out ->
                 if (rate <= 0 || !type.startsWith("audio")) out.write(body)
@@ -128,6 +187,8 @@ class FakeServer(random: Random, podcasts: Int, private val now: () -> Long, pri
                 }
                 send(200, "application/rss+xml; charset=utf-8", rss(feed).toByteArray())
             }
+            episode != null && audio == AudioMode.FAILS -> send(503, "text/plain", "The server has a problem".toByteArray())
+            episode != null && audio == AudioMode.GONE -> send(404, "text/plain", "Not here".toByteArray())
             episode != null -> {
                 val all = Tone.wav(episode.seconds)
                 val match = range?.let { Regex("bytes=(\\d+)-(\\d*)").find(it) }
@@ -218,17 +279,24 @@ class Words(private val random: Random) {
 
     /** No two episodes of a run have the same title: the rig finds an episode on screen by its title. */
     fun episode(n: Int): String {
-        while (true) {
+        for (attempt in 1..Int.MAX_VALUE) {
             val title = when (random.nextInt(5)) {
                 0 -> "$n: ${pick(TOPICS)}"
                 1 -> "${pick(TOPICS)}, and what ${pick(PEOPLE)} said about it afterwards"
                 2 -> "${pick(PEOPLE)} on ${pick(TOPICS).replaceFirstChar { it.lowercase() }}"
                 3 -> "${pick(NOUNS)} number $n"
                 else -> "${pick(TOPICS)} (part ${1 + random.nextInt(9)})"
-            }
+            }.let { if (attempt <= 200) it else "$it, take ${used.size}" }   // with very many podcasts the names run out
             if (used.add(title)) return title
         }
+        error("no name left")
     }
+
+    /** For what is no podcast, such as a book: two words. */
+    fun book(): String {
+        while (true) "${pick(ADJECTIVES)} ${pick(NOUNS)}".let { if (used.add(it)) return it }
+    }
+    fun person(): String = pick(PEOPLE)
 
     private companion object {
         val ADJECTIVES = listOf("Quiet", "Curious", "Unhurried", "Northern", "Accidental", "Second", "Long", "Borrowed", "Everyday", "Late")

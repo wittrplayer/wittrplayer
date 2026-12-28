@@ -47,6 +47,9 @@ fun main(args: Array<String>) {
     Runtime.getRuntime().addShutdownHook(Thread { awake?.destroyForcibly() })
     val results = java.util.Collections.synchronizedList(mutableListOf<Result>())
     val summary = out.resolve("summary.txt")
+    val extras = Runner.Extras(Directory(sdk.out.resolve("directory")), OldApp(root, sdk.out))
+    // Before the emulators start: the build takes the whole PC
+    if (personas.any { it.startsWithOldApp }) extras.oldApp.apk()
     fun report(result: Result) {
         results += result
         println("${result.outcome}  ${result.name}  ${result.seconds / 60} min ${result.seconds % 60} s  ${result.what.take(160)}")
@@ -58,7 +61,7 @@ fun main(args: Array<String>) {
         val device = sdk.running(serial)
         val android = mapOf(26 to 8, 27 to 8, 28 to 9, 29 to 10, 30 to 11, 31 to 12, 32 to 12, 33 to 13, 34 to 14, 35 to 15, 36 to 16, 37 to 17)[device.api] ?: device.api
         val kind = Kind(android, if (device.isSmall()) "small" else "phone")
-        specs.forEach { report(Runner.execute(Spec(it.number, it.persona, kind, it.isSlow, it.days), device, out, apk)) }
+        specs.forEach { report(Runner.execute(Spec(it.number, it.persona, kind, it.isSlow, it.days), device, out, apk, extras)) }
     } else {
         // One emulator at a time for each worker, and all the runs of a kind before the next kind starts
         val groups = ConcurrentLinkedQueue(specs.groupBy { it.kind.name }.values)
@@ -71,7 +74,7 @@ fun main(args: Array<String>) {
                         // What the emulator prints names folders of this PC, so it does not go into the reports
                         val device = sdk.start(kind, 5580 + 2 * worker, File.createTempFile("wf-${kind.name}-", ".txt").apply { deleteOnExit() })
                         try {
-                            group.forEach { report(Runner.execute(it, device, out, apk)) }
+                            group.forEach { report(Runner.execute(it, device, out, apk, extras)) }
                         } finally {
                             sdk.stop(device)
                             Thread.sleep(8000)
