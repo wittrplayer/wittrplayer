@@ -3,8 +3,10 @@ package com.wittrplayer.workflow.steps
 import com.wittrplayer.workflow.AppState
 import com.wittrplayer.workflow.Ep
 import com.wittrplayer.workflow.Fd
+import com.wittrplayer.workflow.Node
 import com.wittrplayer.workflow.RigProblem
 import com.wittrplayer.workflow.Run
+import com.wittrplayer.workflow.Screen
 import com.wittrplayer.workflow.Step
 import com.wittrplayer.workflow.Steps.answerMobileData
 import com.wittrplayer.workflow.Steps.openPodcasts
@@ -223,6 +225,10 @@ object ListWork {
         note("$before downloads before, ${state().episodes.count { it.isDownloaded }} after")
     }
 
+    /** The name of a podcast in the list "On this phone". Above it, a download that failed also has the name of its podcast, on a card that cannot be tapped. */
+    private fun nameIn(screen: Screen, title: String): Node? =
+        screen.top.firstOrNull { n -> n.text == title && screen.row(n).isClickable && screen.ancestors(n).none { it.tag == "mini_player" } }
+
     /** What the Downloads screen says against what is on the phone. */
     fun downloadsScreen() = Step("Look at the Downloads screen") {
         openFromPanel("Downloads")
@@ -241,14 +247,14 @@ object ListWork {
             for ((id, episodes) in feeds) {
                 if (id in seen) continue
                 val title = state.feeds.first { it.id == id }.title
-                val name = screen.top.firstOrNull { n -> n.text == title && screen.ancestors(n).none { it.tag == "mini_player" } } ?: continue
+                val name = nameIn(screen, title) ?: continue
                 val amount = screen.descendants(screen.row(name)).mapNotNull { it.text }.firstNotNullOfOrNull { line.matchEntire(it) } ?: continue
                 seen += id
                 // Downloads may still be coming in, so the app and the screen are asked again before it counts
                 fun isRight(): Boolean {
                     val now = state().episodes.count { it.feedId == id && it.isDownloaded }
                     val looks = screen()
-                    val row = looks.top.firstOrNull { n -> n.text == title && looks.ancestors(n).none { it.tag == "mini_player" } } ?: return true
+                    val row = nameIn(looks, title) ?: return true
                     return looks.descendants(looks.row(row)).mapNotNull { it.text }.firstNotNullOfOrNull { line.matchEntire(it) }?.groupValues?.get(1)?.toInt() == now
                 }
                 if (amount.groupValues[1].toInt() != episodes.size && !waitUntil(6, ::isRight)) {
