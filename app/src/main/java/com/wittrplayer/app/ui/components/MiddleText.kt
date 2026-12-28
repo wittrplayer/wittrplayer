@@ -12,7 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -82,21 +88,28 @@ private fun MeasuredText(
         modifier = modifier
             // As a Text does: the layout that is drawn, for a screen reader and for tests
             .semantics { this.text = AnnotatedString(text); getTextLayoutResult { results -> shown?.let { results.add(it) } != null } }
-            .drawBehind { shown?.let { drawText(it) } }
-    ) { _, constraints ->
-        // A centred text takes the whole width, or it would stand at the start
-        val minWidth = if (merged.textAlign == TextAlign.Center && constraints.hasBoundedWidth) constraints.maxWidth else 0
-        val result = fit(constraints.maxWidth) { candidate, size, lines, endsWithEllipsis ->
-            val sized = if (size == 1f) merged else merged.copy(fontSize = merged.fontSize * size, lineHeight = merged.lineHeight * size)
-            measurer.measure(
-                candidate, sized, maxLines = lines, softWrap = lines > 1 || endsWithEllipsis,
-                overflow = if (endsWithEllipsis) TextOverflow.Ellipsis else TextOverflow.Clip,
-                constraints = if (lines == 1 && !endsWithEllipsis) Constraints() else Constraints(minWidth = minWidth, maxWidth = constraints.maxWidth)
-            )
+            .drawBehind { shown?.let { drawText(it) } },
+        measurePolicy = object : MeasurePolicy {
+            // The least a row has to leave it: its longest word. Otherwise the whole text on one line would count
+            override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+                measurer.measure(WholeWords.longestWord(text), merged, maxLines = 1, softWrap = false).size.width
+
+            override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+                // A centred text takes the whole width, or it would stand at the start
+                val minWidth = if (merged.textAlign == TextAlign.Center && constraints.hasBoundedWidth) constraints.maxWidth else 0
+                val result = fit(constraints.maxWidth) { candidate, size, lines, endsWithEllipsis ->
+                    val sized = if (size == 1f) merged else merged.copy(fontSize = merged.fontSize * size, lineHeight = merged.lineHeight * size)
+                    measurer.measure(
+                        candidate, sized, maxLines = lines, softWrap = lines > 1 || endsWithEllipsis,
+                        overflow = if (endsWithEllipsis) TextOverflow.Ellipsis else TextOverflow.Clip,
+                        constraints = if (lines == 1 && !endsWithEllipsis) Constraints() else Constraints(minWidth = minWidth, maxWidth = constraints.maxWidth)
+                    )
+                }
+                shown = result
+                return layout(result.size.width.coerceIn(constraints.minWidth, constraints.maxWidth), result.size.height.coerceAtLeast(constraints.minHeight)) {}
+            }
         }
-        shown = result
-        layout(result.size.width.coerceIn(constraints.minWidth, constraints.maxWidth), result.size.height.coerceAtLeast(constraints.minHeight)) {}
-    }
+    )
 }
 
 /** Lines that end only between two words. */

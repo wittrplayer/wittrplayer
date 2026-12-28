@@ -71,7 +71,7 @@ private fun androidx.compose.foundation.layout.RowScope.FolderRowContent(row: Fo
     FeedCover(row.book, 56.dp)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-        MiddleText(row.name, style = MaterialTheme.typography.titleSmall, maxLines = 3)
+        MiddleText(row.name, style = MaterialTheme.typography.titleSmall, maxLines = 3, wholeWords = true)
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         val problem = row.book?.let(FeedHealth::label)
         val text = listOfNotNull(problem, if (row.booksBelow > 0) bookCount(row.booksBelow) else null, row.progress?.let(::progressText)).joinToString(" • ")
@@ -84,14 +84,21 @@ private fun androidx.compose.foundation.layout.RowScope.FolderRowContent(row: Fo
 private fun ContinueCard(last: ContinueBook, onContinue: () -> Unit) = Card(Modifier.fillMaxWidth().padding(horizontal = CARD_GAP, vertical = CARD_GAP / 2)) {
     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         FeedCover(last.book, 56.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            MiddleText(last.book.title, style = MaterialTheme.typography.titleSmall, maxLines = 4)
-            Text(progressText(last.progress), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ProgressLine(last.progress)
-        }
-        Button(onClick = onContinue, contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null)
-            Text("Continue")
+        Spacer(Modifier.width(12.dp))
+        TextBesideButton(
+            Modifier.weight(1f),
+            button = {
+                Button(onClick = onContinue, contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                    Text("Continue", softWrap = false)
+                }
+            }
+        ) {
+            Column {
+                MiddleText(last.book.title, style = MaterialTheme.typography.titleSmall, maxLines = 4, wholeWords = true)
+                Text(progressText(last.progress), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ProgressLine(last.progress)
+            }
         }
     }
 }
