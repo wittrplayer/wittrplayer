@@ -15,8 +15,21 @@ This page says how a run works, how to start one, how to replay one, and how to 
 - A **run** has a number. The number decides everything that is random: the settings, the podcasts, the order of the day and the trouble.
   The same number replays the same run on any PC.
 - A **persona** is a kind of user, written as code: what they follow, which settings they might choose, and what their day looks like.
-  The first one is the Commuter.
+  There are eight, see "The personas".
 - The **rig** is everything else: the fake podcast server, the emulators, the trouble, the rules and the reports.
+
+## The personas
+
+| Persona | `--personas` | What the run is about |
+|---|---|---|
+| Commuter | `commuter` | A handful of podcasts, downloads on Wi-Fi at home, listens on the way to work with a headset. Five days |
+| Binger | `binger` | One podcast with 40 to 60 episodes, downloaded from the oldest in order. Faster speed, skipped starts and ends, "the next in the list", and the sleep timer every night |
+| Hoarder | `hoarder` | 140 to 160 podcasts from a file, in 6 to 9 categories. Keeps many downloads with an age limit on a phone that is nearly full. The Downloads screen, "Clean up downloads now", renaming, merging and sorting categories |
+| Streamer | `streamer` | Downloads nothing. Streams on mobile data, with a connection that drops and audio that is cut off, fails or is gone |
+| Listener | `listener` | No podcasts, only audiobooks: parts, CDs, folders in folders. Goes from book to book, sorts, gets new files and books, and once the folder is gone |
+| Switcher | `switcher` | Starts with an older version of the app and updates it. Loads the lists of three other apps, each twice, with podcasts that moved, are gone, have no address or are there twice. "Find this podcast", a full backup and its restore |
+| Tinkerer | `tinkerer` | Changes general settings and a podcast's own all the time, protects, selects several episodes, filters, sorts, builds and plays a playlist, reorders My Episodes, changes looks and text sizes |
+| Newcomer | `newcomer` | Goes through the welcome, refuses notifications, searches for a podcast, and swipes the app away again and again |
 
 ## The parts
 
@@ -77,9 +90,33 @@ is out of reach, as the internet would be.
   answer) and answer slowly. It writes down every request with its time, which is how the rig knows what the app fetched while the phone
   was on mobile data.
 
+- The podcast search and "Find this podcast" ask a public directory by its name. For the personas that search, that name leads to the
+  fake server: see "The podcast directory".
+
 No run uses the internet. The emulators are started without a name server, so they find no host but the fake server. The first start of
 the app, with its welcome, happens with the network off: after the welcome the app would otherwise subscribe to its starter podcast,
 which is a real one.
+
+### The podcast directory
+
+The app searches one public directory, over HTTPS. The app has no other address for tests, so the rig changes the emulator instead, as
+root: the name of the directory leads to the PC (`/system/etc/hosts`), and the emulator trusts a certificate that this PC made for that
+name. Both are laid over the system files, not written into them, and are gone after a restart, when the rig does it again. The
+certificate is made on each PC with the JDK's `keytool`, stays in the output folder, and is of no use anywhere else. The fake directory
+knows the made-up podcasts of the run and nothing else.
+
+### Files, folders and backups
+
+Lists of podcasts, books and backups go through Android's own file screen, as for a user. That screen is another app, so the rig reads
+it with `uiautomator` and taps in it. Its files are in the folder `0rig` on the storage of the emulator, which is emptied before and
+after a run.
+
+### An older version of the app
+
+The Switcher starts with the version of 2026-12-26 (commit `0fa1353`, database version 24). The rig builds it once from the history of
+the repository, in a copy in the output folder, and keeps the APK there. That needs the whole history: a shallow clone does not have it.
+While the older version is installed the rules are not checked, because they describe the version of today. The update itself is
+checked in full.
 
 ### Time
 
@@ -137,7 +174,22 @@ Checked after every step, on the state at rest:
    the setting says so.
 9. **Settings.** A setting shown on screen is the setting the app applies. The rig chooses every setting on the Settings screen and on
    the podcast's own settings screen, reads back what the screen then shows, and the other rules judge the app by what was chosen there.
-10. **Screen.** No word is broken in the middle, and nothing is hidden behind the mini player, at the run's text size.
+10. **Screen.** No word is broken in the middle, and nothing is hidden behind the mini player or behind Android's own
+    buttons, at the run's text size.
+11. **Impossible.** Nothing becomes downloaded without a connection, with a full storage, or on mobile data with "Download on Wi-Fi
+    only" on, and nothing shows as downloaded that the server never sent.
+12. **Books.** A book never plays on into the next book, and what was not played keeps its place.
+13. **Quiet.** The app does not ask Android more than 300 times in a minute to be told about the network. Only Android 11 and later
+    write this down, so on Android 8 the rule sees nothing.
+
+And checked by the steps that do these things:
+
+- **Import.** Every entry of the file is accounted for: as a podcast in its category, as the same as another entry, or as an entry
+  without an address. A second import of the same file changes nothing.
+- **Backup.** A restore gives back the same podcasts with their own settings, episodes, positions, categories, playlists, Up next, My
+  Episodes and settings. Left out are the settings about this one phone, which a backup leaves out on purpose.
+- **Update.** After an update from the older version nothing is gone or different, the downloads included.
+- **Selection, Downloads.** An action on selected episodes reaches all of them, and the Downloads screen says what is on the phone.
 
 A rule lives in `workflow/src/main/kotlin/.../Rules.kt` and gets the state before the step, the state after it and what the rig knows
 about the run (the settings chosen, what the user did, what the server served).
@@ -194,9 +246,28 @@ The summary of every run prints this line, ready to copy.
 
 ### How long a run takes
 
-A run of the Commuter, five days and about 140 steps, takes 15 to 20 minutes on the phone size and 20 to 30 minutes on the small size
-or in slow mode, on a PC that runs three emulators at once. Thirty runs take about three hours. Most of the time goes into reading the
+In minutes, on a PC with 12 threads that runs four emulators side by side:
+
+| Persona | A run | In slow mode |
+|---|---|---|
+| Commuter | 15 to 30 | 20 to 30 |
+| Binger | 19 to 24 | 24 to 37 |
+| Hoarder | 21 to 32 | 46 to 49 |
+| Streamer | 20 to 38 | 30 to 37 |
+| Listener | 14 to 22 | 21 to 25 |
+| Switcher | 23 to 37 | 36 to 61 |
+| Tinkerer | 18 to 31 | 33 to 36 |
+| Newcomer | 8 to 15 | 12 to 13 |
+
+Eight runs of all personas but the Commuter, 56 in all, take five and a half hours that way. Most of the time goes into reading the
 screen after every step, so a faster PC gains little, and more emulators at once gain more.
+
+### How many emulators at once
+
+Four, on a PC with 32 GB of memory and 12 threads that does nothing else. An emulator takes 2 to 4 GB of memory, and one with Android 17
+up to 7 GB. Four together leave 3 to 6 GB free and keep the processor busy most of the time. There is no room for a Gradle build of the
+app beside them: it runs very slowly, and the system may stop programs for want of memory. The default is three, which leaves the PC
+usable.
 
 ## Reports
 
@@ -223,14 +294,57 @@ In `local.properties` (which is not in git), or as environment variables:
 | `workflow.out` | `WITTR_WORKFLOW_OUT` | Where the reports go | `build/workflow` in the repository |
 | `workflow.avdHome` | `ANDROID_AVD_HOME` | Where the emulators live | Android's own place |
 
-## What a second PC needs
+## A second PC that only runs tests
 
-- This repository, and what building the app needs: a JDK 21 and the Android SDK.
-- From the SDK: `platform-tools`, `emulator`, `cmdline-tools` and the three system images above. The rig installs missing images with
-  `sdkmanager`; the licences of the SDK have to be accepted once by hand (`sdkmanager --licenses`).
-- Hardware acceleration for the emulator, as for any emulator.
-- Memory: three emulators run at once and each takes about 3 GB. `--parallel 1` or `2` suits a smaller PC.
-- Nothing else: no Python, no other tool.
+A second PC can play its own range of run numbers. It never changes the repository: it does not commit and does not push.
+
+### Once
+
+1. Install git, a JDK 21 and the Android SDK (Android Studio brings the last two). From the SDK: `platform-tools`, `emulator` and
+   `cmdline-tools`. Accept the licences once with `sdkmanager --licenses`. The rig installs the system images it needs by itself.
+2. Switch on hardware acceleration for the emulator: on Windows the feature "Windows Hypervisor Platform", on Linux KVM.
+3. Get the repository with its whole history, which the Switcher needs, and make pushing impossible:
+
+   ```
+   git clone https://github.com/<owner>/WittrPlayer.git
+   cd WittrPlayer
+   git remote set-url --push origin no-push-from-this-pc
+   ```
+
+   Do not give that PC a GitHub sign-in with the right to write.
+4. Write `local.properties` in the repository, which git ignores, with forward slashes:
+
+   ```
+   sdk.dir=C:/path/to/Android/Sdk
+   workflow.out=D:/wittr-workflow/reports
+   workflow.avdHome=D:/wittr-workflow/avd
+   ```
+
+It needs 16 GB of memory for two emulators, and 24 GB is better, because an emulator with Android 17 takes up to 7 GB. It also needs
+about 60 GB of free space, and no other program that keeps the processor busy.
+
+### Every time
+
+```
+git pull
+./gradlew --stop
+./gradlew :workflow:run --args="--runs 1001-1008 --parallel 2"
+```
+
+(`gradlew.bat` in place of `./gradlew` in the Command Prompt of Windows.) Without `--personas` that is all of them, so eight numbers are
+64 runs, which take 12 to 14 hours with two emulators. The first PC uses the numbers up to 1000 and the second those from 1001, so no run is played twice; take the next eight numbers
+(`1009-1016`) the time after. The PC stays awake while it runs.
+
+### Sending a failure back
+
+The reports are in the folder of `workflow.out`: `summary.txt`, and a folder for each run. For every run that says `FAIL` or `RIG`:
+
+1. Note the version: `git rev-parse --short HEAD`.
+2. Put the folder of that run and `summary.txt` in a zip file and send it, by mail or a shared folder. It holds nothing of the PC and
+   nothing about a real podcast. Do not add it to the repository.
+
+On the first PC, check out that version and run the line from `summary.txt` that starts with `./gradlew :workflow:run`. It names the run
+number, the persona, the version of Android, the size and the speed, which is all it takes to replay the run.
 
 ## When a rule fails
 
@@ -248,6 +362,10 @@ Faults of the rig that looked like faults of the app, and what the rig does abou
 - With the storage completely full `uiautomator dump` cannot write its file. The rig reads the screen with `exec-out` to `/dev/tty`.
 - Android now and then does not deliver a tap ("Input event injection failed" in the log), more often on a slowed device. Steps that
   check the effect of one tap try it a second time; a button that does nothing still fails.
+- The file screen of Android 11 takes the taps of `adb shell input` for clicks of a mouse, which select and do not open. The rig sends a
+  touch through the emulator there.
+- A title that was cut off at the top edge of a list that stood at its end was not brought into view: the rig went on scrolling down.
+  It now looks where the title lies and moves the list the way it needs to go.
 - A search in a list that fails says how far the list was scrolled, as `v` (down) and `^` (up) with the place and the end.
 
 ## Adding a persona
@@ -257,7 +375,8 @@ A persona is one file in `workflow/src/main/kotlin/.../personas/`, such as `Comm
 1. Make an object that implements `Persona`: a `name`, `podcasts(random)` (how many podcasts the server makes up for it) and
    `plan(random, podcasts, days)`, which returns the steps of the run, the settings first. Draw every choice from the `random` that is
    handed in and from nothing else, or the run cannot be replayed.
-2. Build the days from the steps that exist in `Steps.kt` ("play", "headset button", "mark played", "a night passes" and so on). A step
+2. Build the days from the steps that exist in `Steps.kt` ("play", "headset button", "mark played", "a night passes" and so on) and in
+   the folder `steps/` (lists and search, books, backup and update, the player, work on lists). A step
    is planned before the run starts, so where it needs an episode it carries a number drawn for the plan and takes the episode at that
    place of the list it finds.
 3. A new kind of step is a function in `Steps.kt` that returns a `Step`: its words for the plan, and what it does on the device. When

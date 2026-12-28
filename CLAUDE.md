@@ -87,6 +87,8 @@ stage of the workflow tests: the rig, and the Commuter as the first persona. `do
 Session 36 (2026-12-27) fixed what the workflow tests found: titles that broke inside a word, things out of reach on a small screen
 with large text, the start with a full storage, and three faults of timing (a headset between two episodes, Rewind on a finished
 episode, a setting lost when its screen closed).
+Session 37 (2026-12-27) built the second stage of the workflow tests: seven more personas, with imports, the search, backups, an update
+from an older version and audiobooks, and rules for them. In the app it changed one thing: no job starts while the app is still starting.
 Next: the owner's second look on their phone, testers with real cars (`docs/TESTING_ANDROID_AUTO.md`), the Cast test on real devices, then the gaps
 in `PARITY.md`. Fix bugs only with the owner's approval.
 
@@ -219,6 +221,35 @@ None open. All P1 findings of the audit are fixed, and so are the P2 findings li
 **What the user sees** (spec §0.1). Feed: every episode the podcast has. Downloads: what is on the phone and what is coming next. My Episodes: what the user
 is going to listen to, in order. Up next: what the player plays after the current episode, in the right panel.
 
+Added on 2026-12-27 (session 37, the second stage of the workflow tests), with what to keep:
+
+- **No job starts while the app is still starting** (`QuietStart`). Android gives an app 8 seconds to answer when it starts a job, and
+  the answer comes from the main thread. On a slow phone that thread is busy for longer than that right after a restart, and Android 14
+  and later then say "WittrPlayer isn't responding". Android knows no jobs of the app after a restart: the app plans them all again at its
+  start, and those that are due start at once. So WorkManager's own bookkeeping (`setTaskExecutor`) and `DownloadJobs.update` wait until
+  the main thread has answered promptly for about two seconds, or 40 seconds at most. New code that plans a job with Android's
+  `JobScheduler` itself must call `QuietStart.await()` first; what goes through WorkManager is covered.
+- **No job is kept over a restart by Android** (`setPersisted` is not used). Android would start it by itself while the app starts. The
+  app plans the downloads again at its start, and WorkManager starts the app after a restart for its own work.
+- **Eight personas.** `docs/WORKFLOW_TESTS.md` lists them. They share the steps in `Steps.kt` and `steps/`. The Commuter's draws are as
+  they were, so its runs keep their numbers.
+- **The rig changes the emulator, never the app, to reach its own podcast directory** (`Directory`): the host name and a certificate made
+  on the PC, laid over the system files until the next restart. Do not add a test address to the app for it, and do not commit the
+  certificate.
+- **The older version for the update test is built from the history** (`OldApp`, a commit with database version 24). When the oldest
+  version that users have moves on, change the commit there, and take one with a lower database version than today's.
+- **Faults in the app that these runs found and that are still open.** The owner decides about each. Do not work around them in the rig:
+  1. `DownloadRepositoryImpl.getActiveDownloads` signs up for news about the network and off again dozens of times a second while every
+     download waits: Android tells the network of now at once, so the wait on `networks.changes` ends at once.
+  2. The card "Your import is complete" lies behind Android's three buttons while nothing is in the player (normal mini player).
+  3. Messages of a screen itself (`SnackbarHost` in the podcast screen, My Episodes, a playlist and Backup) lie behind the floating mini
+     player. Those of the frame in `MainActivity` do not.
+  4. The "Continue" card of a book breaks its name inside a word on a small screen with 150% text.
+  5. A podcast that shows "Downloaded only" with nothing downloaded says "No episodes yet" as well.
+  6. The last page of the welcome opens scrolled down on a small screen with large text: the pages share one scroll position.
+  7. A sleep timer that runs out in the half second between two episodes does not stop playback: `onEpisodeFinished` starts the next
+     episode without looking whether the timer has paused in the meantime (it looks only after a sign-off that follows every episode).
+
 Added on 2026-12-27 (session 36, the faults that the workflow tests found), with the behaviour to keep:
 
 - **A title breaks only between two words** in the mini player (`WholeWordText`) and in the bar of a screen (`MiddleText` with
@@ -254,7 +285,7 @@ Added on 2026-12-27 (session 36, the faults that the workflow tests found), with
 Added on 2026-12-26 (session 35, the workflow tests), with what to keep. `docs/WORKFLOW_TESTS.md` says how a run works:
 
 - **The rig is a program for the PC** (`workflow/`, a Gradle module of its own in Kotlin). It is no part of the app. It plays through
-  several days of one kind of user on an emulator, with random settings and trouble, and checks ten rules after every step.
+  several days of one kind of user on an emulator, with random settings and trouble, and checks its rules after every step.
 - **The workflow build** is the build type `workflow` of the app: a debug build with the app ID `com.wittrplayer.app.workflow`. Never give
   it to anyone, and never point the rig at another app ID.
 - **One hook, and it only reads.** `app/src/workflow/.../RigHook.kt` answers `ping`, `ui` and `state` over a socket on the device
@@ -1084,7 +1115,7 @@ app/src/main/java/com/wittrplayer/app/ ← All Kotlin source, except:
 app/src/play/, app/src/foss/       ← Google Cast, and its empty replacement
 app/src/workflow/                  ← The hook of the workflow tests. In the workflow build only
 workflow/                          ← The rig of the workflow tests, a program for the PC
-docs/WORKFLOW_TESTS.md             ← How the workflow tests work, and how to add a persona
+docs/WORKFLOW_TESTS.md             ← How the workflow tests work, how to add a persona, and a second PC
 app/src/main/res/                  ← Resources (XML widgets, values)
 app/build.gradle.kts               ← App-level build config
 build.gradle.kts                   ← Root build config
