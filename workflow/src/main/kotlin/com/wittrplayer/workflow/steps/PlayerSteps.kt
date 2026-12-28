@@ -139,6 +139,12 @@ object PlayerSteps {
             note("$episode was played while the user looked for it")
             return startEpisode(pick, saysYes, oldestFirst, again - 1)
         }
+        // It may have come to its end while the user looked for it, and the list still shows it. Played again, it would start over
+        if (stateNow()?.byId?.get(episode.id)?.playState == "PLAYED") {
+            note("$episode came to its end while the user looked for it")
+            if (again > 0) return startEpisode(pick, saysYes, oldestFirst, again - 1)
+            journal.positionMoved += episode.id
+        }
         tap(at)
         Thread.sleep(700)
         // When the episode before it ends at that moment, the app may ask about the one after it, and the tap closes that question
