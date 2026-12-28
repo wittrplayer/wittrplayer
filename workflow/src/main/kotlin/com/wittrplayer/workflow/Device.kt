@@ -43,12 +43,14 @@ class Playing(val isPlaying: Boolean, val position: Long, val speed: Float, val 
 class Device(val serial: String, private val sdk: Sdk) {
     private var hookPort = 0
     private var logcat: Process? = null
+    /** How long a command may take, in seconds. On a slow device Android can be busy for minutes after a start, and a command waits for it. */
+    private var patience = 60L
     var api = 0; private set
     var width = 0; private set
     var height = 0; private set
 
-    fun adb(vararg args: String, seconds: Long = 60): String = exec(listOf(sdk.adb, "-s", serial) + args, seconds)
-    fun sh(command: String, seconds: Long = 60): String = adb("shell", command, seconds = seconds)
+    fun adb(vararg args: String, seconds: Long = patience): String = exec(listOf(sdk.adb, "-s", serial) + args, seconds)
+    fun sh(command: String, seconds: Long = patience): String = adb("shell", command, seconds = seconds)
     /** A command of the emulator itself, such as a phone call. */
     fun emu(vararg args: String): String = adb("emu", *args)
 
@@ -282,6 +284,7 @@ class Device(val serial: String, private val sdk: Sdk) {
 
     /** Keeps the processor busy, and makes the connection a slow mobile one. */
     fun slow(isSlow: Boolean) {
+        patience = if (isSlow) 300 else 60
         sh("pkill -f wfbusy; true")
         if (isSlow) {
             sh("echo 'for i in 1 2 3 4 5 6 7 8; do (while :; do :; done) & done; wait' > /data/local/tmp/wfbusy.sh")
