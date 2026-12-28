@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.onboarding
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.unit.sp
 import com.wittrplayer.app.ui.components.CARD_GAP
 import com.wittrplayer.app.ui.components.SectionCard
@@ -84,6 +87,8 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: (Screen?) -> Un
 
     val frame = LocalFrameColors.current
     SystemBarIcons(isNavigationOnDark = frame.isDark)
+    // Every page has its own place, and opens at the top. With one for all of them, a page opened as far down as the last one was left
+    val scroll = key(step) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // The same bar as every screen has, so the welcome looks like the app that follows it
         Row(
@@ -96,7 +101,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: (Screen?) -> Un
             TextButton(onClick = { onFinished(null) }, Modifier.heightIn(min = 48.dp)) { Text("Skip", color = frame.onDark) }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(vertical = CARD_GAP / 2)
         ) {
             SectionCard {
@@ -105,7 +110,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: (Screen?) -> Un
                         OnboardingStep.WELCOME       -> Welcome(::next)
                         OnboardingStep.DOWNLOADS     -> Downloads(viewModel, ::next)
                         OnboardingStep.NOTIFICATIONS -> Notifications(::next)
-                        OnboardingStep.START         -> Start(viewModel, onFinished)
+                        OnboardingStep.START         -> Start(viewModel, scroll, onFinished)
                     }
                 }
             }
@@ -186,12 +191,13 @@ private fun ColumnScope.Notifications(onNext: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Start(viewModel: OnboardingViewModel, onFinished: (Screen?) -> Unit) {
+private fun ColumnScope.Start(viewModel: OnboardingViewModel, scroll: ScrollState, onFinished: (Screen?) -> Unit) {
     val import by viewModel.import.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(viewModel::importOpml) }
     val state = import
     val hasImport = viewModel.hasImport.collectAsState().value ?: return
     if (state is ImportState.Done || hasImport && state !is ImportState.Running) {
+        LaunchedEffect(Unit) { scroll.scrollTo(0) }   // a page of its own, in the place of the one with the buttons
         Title("Your podcasts")
         val summary: ImportSummaryViewModel = hiltViewModel()
         val shown by summary.state.collectAsState()
