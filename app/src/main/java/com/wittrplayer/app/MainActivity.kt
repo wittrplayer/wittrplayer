@@ -8,6 +8,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.material3.SnackbarDuration
@@ -25,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.wittrplayer.app.ui.frame.LocalMessages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import androidx.activity.SystemBarStyle
@@ -394,6 +399,8 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
         )
     }
     var miniPlayerHeight by remember { mutableIntStateOf(0) }
+    var importCardHeight by remember { mutableIntStateOf(0) }   // without the room below it
+    val sideInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     val footerHeights = remember { mutableStateMapOf<Panel, Int>() }
 
     PanelFrame(
@@ -422,16 +429,22 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
             // Above the mini player, or above the buttons at the bottom of a panel
             val bottom = with(LocalDensity.current) { miniPlayerHeight.toDp() }
             val footer = with(LocalDensity.current) { (footerHeights[panels.open] ?: 0).toDp() }
+            val buttons = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+            val card = with(LocalDensity.current) { importCardHeight.toDp() }
             Box(
-                Modifier.align(Alignment.BottomCenter).then(
-                    if (panels.open != null) Modifier.padding(bottom = footer)
-                    else if (hasMiniPlayer) Modifier.padding(bottom = bottom) else Modifier.navigationBarsPadding()
-                )
+                Modifier.align(Alignment.BottomCenter).padding(
+                    bottom = when {
+                        panels.open != null -> footer
+                        isFullPlayer        -> buttons
+                        hasMiniPlayer       -> bottom + card
+                        else                -> buttons + card
+                    }
+                ).windowInsetsPadding(sideInsets)   // in landscape the buttons of Android can be at the side
             ) { SnackbarHost(snackbarHostState) }
         }
     ) {
         var areaHeight by remember { mutableIntStateOf(0) }
-        CompositionLocalProvider(LocalFrameActions provides frameActions, LocalCardPlayer provides cardPlayer) {
+        CompositionLocalProvider(LocalFrameActions provides frameActions, LocalCardPlayer provides cardPlayer, LocalMessages provides snackbarHostState) {
             Box(Modifier.fillMaxSize().onSizeChanged { areaHeight = it.height }) {
                 // A screen reader stays in the player while that covers the screen
                 val whileCovered = if (isFullPlayer) Modifier.clearAndSetSemantics {} else Modifier
@@ -444,7 +457,6 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
                         )
                     }
                 }
-                var importCardHeight by remember { mutableIntStateOf(0) }
                 Scaffold(
                     modifier = whileCovered,
                     // The title bar of a screen goes on behind the status bar, so only the bottom is taken care of here
@@ -453,6 +465,7 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
                     bottomBar = { if (!isFloating) miniPlayer() }
                 ) { innerPadding ->
                     val density = LocalDensity.current
+                    val bottomInsets = WindowInsets.systemBars.only(WindowInsetsSides.Bottom)
                     // What the floating player stands over, of a screen that ends above the buttons of Android
                     val overScreen = with(density) { (miniPlayerHeight - WindowInsets.systemBars.getBottom(density)).coerceAtLeast(0).toDp() }
                     val floatsOver = if (isFloating) overScreen else 0.dp
@@ -460,9 +473,13 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
                         // A screen keeps this much room below what scrolls on it. Not while the card about an import is below the screen:
                         // then that card stands above the player, and the screen ends above both
                         CompositionLocalProvider(LocalPlayerSpace provides if (importCardHeight > 0) 0.dp else floatsOver) {
-                            WittrPlayerNavGraph(navController = navController, modifier = Modifier.weight(1f))
+                            // The room for the buttons of Android is then below the card, and not below the screen too
+                            val aboveCard = if (importCardHeight > 0) Modifier.consumeWindowInsets(bottomInsets) else Modifier
+                            WittrPlayerNavGraph(navController = navController, modifier = Modifier.weight(1f).then(aboveCard))
                         }
-                        Box(Modifier.padding(bottom = if (importCardHeight > 0) floatsOver else 0.dp).onSizeChanged { importCardHeight = it.height }) {
+                        // Clear of the player and of the buttons of Android. With the bar and nothing to play, the empty bar leaves no room for them
+                        val belowCard = if (importCardHeight > 0) Modifier.padding(bottom = floatsOver).windowInsetsPadding(bottomInsets) else Modifier
+                        Box(belowCard.windowInsetsPadding(sideInsets).onSizeChanged { importCardHeight = it.height }) {
                             // Android can open the app at any screen. Manage feeds has the summary itself.
                             if (currentRoute != Screen.AllPublished.route) {
                                 ImportFinishedCard(onShow = { navController.navigate(Screen.AllPublished.route) { launchSingleTop = true } })

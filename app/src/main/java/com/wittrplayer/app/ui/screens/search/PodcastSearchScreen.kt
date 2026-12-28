@@ -2,8 +2,6 @@ package com.wittrplayer.app.ui.screens.search
 
 import com.wittrplayer.app.ui.components.showFailure
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +61,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.wittrplayer.app.ui.frame.AppBar
 import com.wittrplayer.app.data.repository.PodcastSearchResult
+import com.wittrplayer.app.ui.frame.LocalMessages
 import com.wittrplayer.app.ui.navigation.Screen
 
 import com.wittrplayer.app.ui.frame.clearOfPlayer
@@ -101,7 +100,7 @@ fun PodcastSearchScreen(
         viewModel.search()
     }
 
-    val messages = remember { SnackbarHostState() }
+    val messages = LocalMessages.current
     val context = LocalContext.current
     val subscribeFailure by viewModel.subscribeFailure.collectAsState()
     LaunchedEffect(subscribeFailure) {
@@ -114,8 +113,7 @@ fun PodcastSearchScreen(
     Scaffold(
         topBar = {
             AppBar("Search Podcasts", onBack = { navController.popBackStack() })
-        },
-        snackbarHost = { SnackbarHost(messages) }
+        }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
 

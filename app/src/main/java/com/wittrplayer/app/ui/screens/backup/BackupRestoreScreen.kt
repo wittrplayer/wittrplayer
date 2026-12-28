@@ -38,8 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +64,7 @@ import com.wittrplayer.app.data.backup.BackupSlot
 import com.wittrplayer.app.data.backup.BackupStorage
 import com.wittrplayer.app.data.backup.Description
 import com.wittrplayer.app.data.backup.RestoreUndo
+import com.wittrplayer.app.ui.frame.LocalMessages
 import com.wittrplayer.app.ui.navigation.Screen
 import com.wittrplayer.app.data.repository.ImportNotice
 import com.wittrplayer.app.ui.components.ImportSummary
@@ -84,7 +83,7 @@ fun BackupRestoreScreen(
     viewModel: BackupViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val messages = LocalMessages.current
 
     // ── File picker launchers ────────────────────────────────────────────────────
     // The ViewModel reads and writes the files, away from the main thread.
@@ -130,7 +129,7 @@ fun BackupRestoreScreen(
     LaunchedEffect(state.message) {
         val msg = state.message
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            messages.showSnackbar(msg)
             viewModel.clearMessage()
         }
     }
@@ -138,8 +137,7 @@ fun BackupRestoreScreen(
     Scaffold(
         topBar = {
             AppBar("Backup & Restore", onBack = { navController.popBackStack() })
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        }
     ) { innerPadding ->
 
         if (state.isLoading) {

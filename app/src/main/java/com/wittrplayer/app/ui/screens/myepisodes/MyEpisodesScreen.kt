@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.myepisodes
 
+import com.wittrplayer.app.ui.frame.LocalMessages
 import com.wittrplayer.app.ui.navigation.navigateOnce
 import com.wittrplayer.app.ui.frame.AppBar
 import com.wittrplayer.app.ui.frame.MoreMenu
@@ -52,8 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -132,11 +131,11 @@ fun MyEpisodesScreen(
     // The rows as they are on screen. The service makes them the queue once an episode can play.
     val visibleEpisodes = (uiState as? MyEpisodesUiState.Success)?.episodes.orEmpty()
     val visibleIds = visibleEpisodes.map { it.id }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val messages = LocalMessages.current
     val scope = rememberCoroutineScope()
     fun playAll(episodeIds: List<Long>) {
         if (episodeIds.isEmpty()) {
-            scope.launch { snackbarHostState.showSnackbar(ALL_FINISHED_MESSAGE) }
+            scope.launch { messages.showSnackbar(ALL_FINISHED_MESSAGE) }
             return
         }
         context.startService(PlaybackService.playListIntent(context, NewQueue(episodeIds, myEpisodesPlaylistId)))
@@ -168,7 +167,6 @@ fun MyEpisodesScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (actions.selection.isSelecting) EpisodeSelectionBar(actions) { visibleIds } else AppBar(
                 "My Episodes", onBack = null,

@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -40,12 +42,12 @@ class FloatingPlayerTest : PlayingApp() {
         }
     }
 
-    /** What can be tapped on the screen and stands behind the mini player. Its own buttons do not count. */
+    /** What can be tapped or read on the screen and stands behind the mini player. The player itself does not count. */
     private fun behindThePlayer(): List<String> {
         val player = compose.onNodeWithTag("mini_player").fetchSemanticsNode()
         val card = player.boundsInRoot
         fun isOfPlayer(node: SemanticsNode) = generateSequence(node) { it.parent }.any { it.id == player.id }
-        return compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter { node ->
+        return compose.onAllNodes(hasClickAction() or SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().filter { node ->
             val bounds = node.boundsInRoot
             node.layoutInfo.isPlaced && !isOfPlayer(node) && bounds.height > 0 && bounds.width > 0 &&
                 minOf(bounds.bottom, card.bottom) - maxOf(bounds.top, card.top) > 2f && minOf(bounds.right, card.right) - maxOf(bounds.left, card.left) > 2f

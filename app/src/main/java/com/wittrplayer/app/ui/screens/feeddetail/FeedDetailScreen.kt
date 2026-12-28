@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.onClick
 import com.wittrplayer.app.data.local.entity.EpisodeFilter
 import com.wittrplayer.app.ui.components.TextBesideButton
 import com.wittrplayer.app.ui.components.linkIntent
+import com.wittrplayer.app.ui.frame.LocalMessages
 import com.wittrplayer.app.ui.frame.episodes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -47,8 +48,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.LaunchedEffect
@@ -146,10 +145,10 @@ fun FeedDetailScreen(
     val categories        by viewModel.categories.collectAsState()
     val problem           by viewModel.problem.collectAsState()
     val message           by viewModel.message.collectAsState()
-    val snackbar = remember { SnackbarHostState() }
+    val messages = LocalMessages.current
     LaunchedEffect(message) {
         message?.let {
-            snackbar.showSnackbar(it)
+            messages.showSnackbar(it)
             viewModel.messageShown()
         }
     }
@@ -203,7 +202,7 @@ fun FeedDetailScreen(
             state.episodes.shown(isExpanded = false), state.settings.nextEpisode,
             isSerial = state.settings.downloadStrategy == DownloadStrategy.DOWNLOAD_IN_ORDER
         )
-        if (queue.isEmpty()) scope.launch { snackbar.showSnackbar(ALL_FINISHED_MESSAGE) }
+        if (queue.isEmpty()) scope.launch { messages.showSnackbar(ALL_FINISHED_MESSAGE) }
         else context.startService(PlaybackService.playListIntent(context, NewQueue(queue)))
     }
 
@@ -215,7 +214,6 @@ fun FeedDetailScreen(
     )
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             val shown = uiState as? FeedDetailUiState.Success
             if (selecting.isSelecting) SelectionBar(selecting.books, selecting.selection)

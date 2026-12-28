@@ -50,9 +50,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.wittrplayer.app.service.NewQueue
 import com.wittrplayer.app.service.PlaybackService
 import com.wittrplayer.app.service.PlaybackStateHolder
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
+import com.wittrplayer.app.ui.frame.LocalMessages
 import kotlinx.coroutines.launch
 import com.wittrplayer.app.ui.components.ALL_FINISHED_MESSAGE
 import com.wittrplayer.app.ui.components.EpisodeActions
@@ -88,11 +87,11 @@ fun SmartPlaylistDetailScreen(
     val context = LocalContext.current
     val actions = rememberEpisodeActions(navController, canSelect = true)
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val messages = LocalMessages.current
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(viewModel) {
-        viewModel.saved.collect { snackbarHostState.showSnackbar("Playlist saved") }
+        viewModel.saved.collect { messages.showSnackbar("Playlist saved") }
     }
 
     // "Auto-play", once for each time the playlist is opened and not for a change made while it is open (§7.4)
@@ -122,7 +121,6 @@ fun SmartPlaylistDetailScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (actions.selection.isSelecting) EpisodeSelectionBar(actions) { episodes.map { it.id } } else AppBar(
                 (uiState as? SmartPlaylistDetailUiState.Success)?.playlist?.name ?: "Playlist", onBack = leave,
@@ -176,7 +174,7 @@ fun SmartPlaylistDetailScreen(
                                 onPlay = {
                                     val unfinished = episodes.unfinishedIds()
                                     if (unfinished.isEmpty()) {
-                                        scope.launch { snackbarHostState.showSnackbar(ALL_FINISHED_MESSAGE) }
+                                        scope.launch { messages.showSnackbar(ALL_FINISHED_MESSAGE) }
                                     } else {
                                         context.startService(
                                             PlaybackService.playListIntent(context, NewQueue(unfinished, state.playlist.id))
