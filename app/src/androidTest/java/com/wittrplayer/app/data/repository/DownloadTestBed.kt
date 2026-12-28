@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withTimeout
 import com.wittrplayer.app.data.local.WittrPlayerDatabase
 import com.wittrplayer.app.data.local.entity.EpisodeEntity
@@ -131,10 +132,15 @@ class TestNetworks(context: Context) : Networks(context) {
         news.tryEmit(Unit)
     }
 
-    override fun connection() = connection
+    /** How often something asked to hear about changes, and how often it looked at the connection. */
+    val asked = AtomicInteger()
+    val looked = AtomicInteger()
+
+    override fun connection() = connection.also { looked.incrementAndGet() }
     override fun hasInternet() = hasInternet
     override fun current(): Any? = if (connection == Connection.NONE) null else number
-    override val changes: Flow<Unit> = news
+    /** As Android does it: whoever starts to listen is told at once what there is now. */
+    override val changes: Flow<Unit> = news.onStart { asked.incrementAndGet(); emit(Unit) }
     override suspend fun isConnectionLost(used: Any?, isStillWorking: () -> Boolean) = !hasInternet || current() != used
 }
 

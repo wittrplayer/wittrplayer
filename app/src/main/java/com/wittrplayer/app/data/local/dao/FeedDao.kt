@@ -24,6 +24,10 @@ interface FeedDao {
     @Query("SELECT * FROM feeds WHERE isHidden = 0 ORDER BY sortOrder ASC, title ASC")
     fun getAllFeeds(): Flow<List<FeedEntity>>
 
+    /** The podcasts with a "Download on Wi-Fi only" of their own: their IDs, negative where it is off. To hear when one changes. */
+    @Query("SELECT CASE WHEN downloadOnlyOnWifi THEN id ELSE -id END FROM feeds WHERE downloadOnlyOnWifi IS NOT NULL ORDER BY id")
+    fun observeOwnWifiOnly(): Flow<List<Long>>
+
     @Query("SELECT * FROM feeds WHERE isHidden = 0 ORDER BY sortOrder ASC, title ASC")
     suspend fun getAllFeedsList(): List<FeedEntity>
 

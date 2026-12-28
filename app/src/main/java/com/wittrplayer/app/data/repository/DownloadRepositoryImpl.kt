@@ -1,9 +1,12 @@
 package com.wittrplayer.app.data.repository
 
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import com.wittrplayer.app.service.logErrors
 import android.os.Environment
 import android.content.Context
@@ -38,6 +41,7 @@ import com.wittrplayer.app.data.network.Connection
 import com.wittrplayer.app.data.network.NetworkPolicy
 import com.wittrplayer.app.data.network.Networks
 import com.wittrplayer.app.data.settings.FeedSettings
+import com.wittrplayer.app.data.settings.downloadOnWifiOnly
 import com.wittrplayer.app.service.AppLog
 import com.wittrplayer.app.service.DownloadErrors
 import com.wittrplayer.app.service.DownloadKeeper
@@ -52,7 +56,6 @@ private const val TAG = "WP.Download"
 /** How many feed updates in a row try a failed download of the user again. After that only the user does. */
 private const val MAX_RETRIES_FOR_USER = 10
 private const val PROGRESS_INTERVAL_MS = 1_000L
-private const val WAITING_INTERVAL_MS = 10_000L
 
 /** The states in which [EpisodeDao.claimDownload] refuses a new download. */
 private val NOT_CLAIMABLE = setOf(DownloadStateEnum.DOWNLOADING, DownloadStateEnum.QUEUED, DownloadStateEnum.DOWNLOADED)
@@ -261,21 +264,30 @@ class DownloadRepositoryImpl @Inject constructor(
         keeper.update()
     }
 
+    /** What decides whether a download waits, and for what. It emits when one of these changes, and never on a timer. */
+    private val conditionsChanged: Flow<Unit> = combine(
+        networks.changes.onStart { emit(Unit) },
+        runner.status.map { it.items }.distinctUntilChanged(),
+        dataStore.data.map { it.downloadOnWifiOnly }.distinctUntilChanged(),
+        feedDao.observeOwnWifiOnly().distinctUntilChanged()
+    ) { _, _, _, _ -> }.conflate()
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun getActiveDownloads(): Flow<List<ActiveDownload>> = episodeDao.getActiveDownloads()
-        .transformLatest { episodes ->
-            while (true) {
-                val progress = runner.progressOf(episodes)
-                emit(episodes.map { ActiveDownload(it, progress.getValue(it.id)) }.sortedBy { it.progress.stage.isWaiting })
-                if (episodes.isEmpty()) break
-                // While everything waits, only the network or the runner can change something. Asking every second would
-                // read the settings of every feed again and again.
-                if (progress.values.any { !it.stage.isWaiting }) delay(PROGRESS_INTERVAL_MS)
-                else withTimeoutOrNull(WAITING_INTERVAL_MS) { merge(networks.changes, runner.status.drop(1).map { }).first() }
-            }
-        }
+    override fun getActiveDownloads(): Flow<List<ActiveDownload>> = episodeDao.getActiveDownloads().distinctUntilChanged()
+        .flatMapLatest { episodes -> if (episodes.isEmpty()) flowOf(emptyList()) else conditionsChanged.transformLatest { followProgress(episodes) } }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
+
+    /** Every second while something downloads. While everything waits it does nothing, until the moment of the next new attempt. */
+    private suspend fun FlowCollector<List<ActiveDownload>>.followProgress(episodes: List<EpisodeEntity>) {
+        while (true) {
+            val progress = runner.progressOf(episodes)
+            emit(episodes.map { ActiveDownload(it, progress.getValue(it.id)) }.sortedBy { it.progress.stage.isWaiting })
+            if (progress.values.any { !it.stage.isWaiting }) { delay(PROGRESS_INTERVAL_MS); continue }
+            val retryAt = episodes.filter { progress.getValue(it.id).stage == DownloadProgress.Stage.RETRYING }.mapNotNull { it.downloadRetryAt }.minOrNull() ?: return
+            delay((retryAt - System.currentTimeMillis()).coerceAtLeast(PROGRESS_INTERVAL_MS))
+        }
+    }
 
     override fun getFailedDownloads(): Flow<List<EpisodeEntity>> = episodeDao.getFailedDownloads()
 
