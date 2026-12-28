@@ -157,6 +157,15 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     /** A headset that is disconnected while nothing plays yet, see [NoisyHold]. */
     private val noisyHold = NoisyHold { SystemClock.elapsedRealtime() }
     private var pausesWhenNoisy = true
+
+    /** The sleep timer ran out, see [SleepStop]. */
+    private val sleepStop = SleepStop { SystemClock.elapsedRealtime() }
+
+    /** The user asked for something to play. What stopped it before no longer counts. */
+    private fun userAsksToPlay() {
+        noisyHold.userAsked()
+        sleepStop.userPlays()
+    }
     private val noisyReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) {
             // The player pauses what plays by itself. A Cast device plays on, whatever happens to a headset of the phone
@@ -197,14 +206,14 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
 
     private fun newSessionPlayer(player: Player) = SessionPlayer(
         player,
-        onNext     = { noisyHold.userAsked(); serviceScope.launch { navigateNextEpisode() } },
-        onPrevious = { noisyHold.userAsked(); serviceScope.launch { navigatePrevEpisode() } },
-        onPlay     = { noisyHold.userAsked(); resume() },
+        onNext     = { userAsksToPlay(); serviceScope.launch { navigateNextEpisode() } },
+        onPrevious = { userAsksToPlay(); serviceScope.launch { navigatePrevEpisode() } },
+        onPlay     = { userAsksToPlay(); resume() },
         onPause    = ::pause,
         onSpeed    = ::changeSpeed,
         skipBackMs    = { skipBackMs },
         skipForwardMs = { skipForwardMs },
-        onLoad        = { noisyHold.userAsked(); playFromCar(it) },
+        onLoad        = { userAsksToPlay(); playFromCar(it) },
         onSeek        = ::seekTo
     )
 
@@ -332,6 +341,11 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
 
         /** "Play ..." by voice: finds [query] among the user's podcasts and episodes and plays what fits. Empty goes on with the last episode. */
         const val ACTION_PLAY_FROM_SEARCH = "com.wittrplayer.app.PLAY_FROM_SEARCH"
+        private val STARTS_PLAYING = setOf(ACTION_TOGGLE_PLAYBACK, ACTION_PREV_EPISODE, ACTION_NEXT_EPISODE, ACTION_PLAY_EPISODE, ACTION_PLAY_FROM_SEARCH)
+
+        /** Makes the connection to a Cast device. A test puts its own in the place of this. */
+        @androidx.annotation.VisibleForTesting
+        internal var createCastDevice: (android.content.Context) -> CastDevice? = CastSupport::create
         private const val EXTRA_QUERY = "query"
 
         fun playFromSearchIntent(context: android.content.Context, query: String): Intent =
@@ -410,7 +424,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
 
         // Without Play Services (e.g. emulators without GMS) no Cast session ever becomes available
         logErrors(TAG, "Starting Cast") {
-            castDevice = CastSupport.create(this)?.also { it.player.addListener(castListener) }
+            castDevice = createCastDevice(this)?.also { it.player.addListener(castListener) }
         }
 
         // Also when a setting changes while the episode plays
@@ -507,7 +521,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             val why = "“${blocked.title}” is not downloaded, and streaming is set to Wi-Fi only."
             val next = nextWithoutAsking(blocked)
             tellCar(if (next != null) "$why Playing the next episode." else "$why Nothing after it can play either.")
-            next?.let { loadAndPlay(it.episodeId, queueIndex = it.queueIndex, newQueue = it.newQueue) }
+            next?.let { goOnWith(it.episodeId, it.queueIndex, it.newQueue) }
         }
     }
 
@@ -599,6 +613,8 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
         if (intent?.action?.startsWith(OWN_ACTIONS) == true) {   // the user asked for something
             streamFailures.reset()
             noisyHold.userAsked()
+            // Not for a skip or another timer after the sleep timer ran out: those do not ask to play
+            if (intent.action in STARTS_PLAYING) sleepStop.userPlays()
         }
         when (intent?.action) {
             ACTION_SET_SLEEP_TIMER -> {
@@ -867,8 +883,8 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             saveScope.launch { episodeRepository.savePlayPosition(before, position) }
         }
         if (isCasting) castDevice?.onLoad()
-        // A headset that was disconnected while this episode was on its way: it is there, and waits for a tap on Play
-        val plays = play && (isCasting || !noisyHold.holds)
+        // The sleep timer ran out, or a headset was disconnected, while this episode was on its way: it is there, and waits for a tap on Play
+        val plays = play && !sleepStop.holds && (isCasting || !noisyHold.holds)
         if (!plays) noisyHold.arrived()
         activePlayer.playWhenReady = plays   // first, because a Cast device decides by it whether to start
         activePlayer.setMediaItem(item, positionMs)
@@ -1031,7 +1047,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     private fun stopAtEnd() {
         noisyHold.arrived()
         MobileDataPrompts.forgetAllowedStreams()
-        pauseIfEnded()
+        if (sleepStop.holds) activePlayer.pause() else pauseIfEnded()
     }
 
     // ── Speed, intro and outro ────────────────────────────────────────────────
@@ -1251,8 +1267,31 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
     private suspend fun playNextUnfinished(items: List<QueueSnapshotItemEntity>, index: Int): Boolean {
         val finished = episodeRepository.getFinishedIds(items.drop(index + 1).map { it.episodeId })
         val next = (index + 1..items.lastIndex).firstOrNull { items[it].episodeId !in finished } ?: return false
-        loadAndPlay(items[next].episodeId, next)
+        return goOnWith(items[next].episodeId, next)
+    }
+
+    /**
+     * Every episode that starts by itself after another one comes through here. The sleep timer can run out, or be set to the end of the
+     * episode, in the moment that it takes to get here.
+     *
+     * @return false when it is time to sleep, and nothing starts
+     */
+    private fun goOnWith(episodeId: Long, queueIndex: Int? = null, newQueue: NewQueue? = null): Boolean {
+        if (isTimeToSleep()) {
+            activePlayer.pause()   // one that was stopped by an error, or by a Cast device, is still asked to play
+            return false
+        }
+        loadAndPlay(episodeId, queueIndex = queueIndex, newQueue = newQueue)
         return true
+    }
+
+    /** An episode is over, and the sleep timer says that nothing follows. "End of episode" has done its work then. */
+    private fun isTimeToSleep(): Boolean {
+        if (PlaybackStateHolder.sleepTimer.value == SleepTimer.EndOfEpisode) {
+            setSleepTimer(SleepTimer.Off)
+            sleepStop.ranOut(deviceIsLoading = false)
+        }
+        return sleepStop.holds
     }
 
     // ── Volume boost (LoudnessEnhancer — §7.6) ────────────────────────────────
@@ -1347,13 +1386,16 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             // By what the player is asked to do: a stream that loads for a moment, the pause between two episodes or a
             // phone call would otherwise let the night go on
             val isLoading = loadJob?.isActive == true
-            if (!activePlayer.playWhenReady || activePlayer.playbackState == Player.STATE_IDLE && !isLoading) return@launch   // IDLE: stopped by an error
+            val isStopped = !activePlayer.playWhenReady || activePlayer.playbackState == Player.STATE_IDLE && !isLoading   // IDLE: by an error, or on a Cast device after an episode
+            // Also when nothing seems to play: the next episode may be looked up at this moment, or the player change to a Cast device
+            sleepStop.ranOut(deviceIsLoading = isCasting && activePlayer.playWhenReady && !activePlayer.isPlaying)
+            carJob?.cancel()
             if (isLoading) {   // the next episode is on its way
                 loadJob?.cancel()
                 PlaybackStateHolder.currentlyPlayingEpisodeId = currentEpisodeId
             }
             pause()
-            sayTinketyTonk(SignOffPolicy.End.SLEEP_TIMER)
+            if (!isStopped) sayTinketyTonk(SignOffPolicy.End.SLEEP_TIMER)
         }
     }
 
@@ -1436,8 +1478,8 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
                 episodeRepository.deleteEpisodeFile(episodeId)
             }
 
-            val isSleepTime = PlaybackStateHolder.sleepTimer.value == SleepTimer.EndOfEpisode
-            if (isSleepTime) setSleepTimer(SleepTimer.Off)
+            val ranOutBefore = sleepStop.holds   // in the moment since the episode ended, and it had its sign-off
+            val isSleepTime = isTimeToSleep()
 
             // "Tinkety tonk" after every episode comes before the next one starts, and only once at the end of the queue
             val saidAfterEpisode = sayTinketyTonk(SignOffPolicy.End.EPISODE)
@@ -1446,9 +1488,11 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             if (saidAfterEpisode && !isCasting && !exoPlayer.playWhenReady) return@launch
             suspend fun stopAtEnd() {
                 this@PlaybackService.stopAtEnd()
-                if (!saidAfterEpisode) sayTinketyTonk(if (isSleepTime) SignOffPolicy.End.SLEEP_TIMER else SignOffPolicy.End.QUEUE)
+                // The sleep timer that runs out in between says it itself
+                if (!saidAfterEpisode && (isSleepTime || !sleepStop.holds)) sayTinketyTonk(if (isSleepTime) SignOffPolicy.End.SLEEP_TIMER else SignOffPolicy.End.QUEUE)
             }
 
+            if (ranOutBefore) return@launch this@PlaybackService.stopAtEnd()
             if (isSleepTime) {
                 stopAtEnd()
                 return@launch
@@ -1497,14 +1541,14 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             if (feed?.isVirtualFeed == true) {   // the parts of a book go on as its screen shows them
                 val shown = FeedSort.sort(episodeRepository.getSummariesForFeed(feed.id).first(), FeedSort.of(feed))
                 val nextId = FeedPlayOrder.nextInFolder(episodeId, shown)
-                if (nextId != null) loadAndPlay(nextId) else stopAtEnd()
+                if (nextId == null || !goOnWith(nextId)) stopAtEnd()
                 return@launch
             }
             val nextEpisode = FeedSettings(feed, dataStore.data.first()).nextEpisode
             if (nextEpisode == NextEpisode.AS_SHOWN) {
                 val list = FeedEpisodeList.of(FeedSort.sort(episodeRepository.getSummariesForFeed(finished.feedId).first(), FeedSort.of(feed)))
                 val nextId = FeedPlayOrder.nextShown(episodeId, list.shown(isExpanded = list.collapsed.any { it.id == episodeId }))
-                if (nextId != null) loadAndPlay(nextId) else stopAtEnd()
+                if (nextId == null || !goOnWith(nextId)) stopAtEnd()
                 return@launch
             }
             suspend fun after(episode: EpisodeEntity) = if (nextEpisode == NextEpisode.NEWER)
@@ -1514,7 +1558,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             var next = after(finished)
             while (next?.isFinished == true) next = after(next)
 
-            if (next != null) loadAndPlay(next.id) else stopAtEnd()
+            if (next == null || !goOnWith(next.id)) stopAtEnd()
         }
     }
 
@@ -1575,6 +1619,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
             PlaybackStateHolder.isPlaying = isPlaying
             if (isPlaying) {
                 noisyHold.arrived()
+                if (isCasting && sleepStop.stopsDevice()) activePlayer.pause()   // it was still loading when the sleep timer ran out
                 streamFailures.reset()
                 if (currentEpisodeId > 0) {
                     val playingId = currentEpisodeId
