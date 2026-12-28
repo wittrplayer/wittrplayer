@@ -78,7 +78,7 @@ object KeepSteps {
         val before = Library(stateNow() ?: throw RigProblem("The older version is not running"), withFiles = true)
         device.home()
         Thread.sleep(1500)
-        val installed = device.adb("install", "-r", "-g", apk, seconds = 300)
+        val installed = device.adb("install", "-r", "-g", apk, seconds = if (isSlow) 900 else 300)
         if ("Success" !in installed) throw RigProblem("The app could not be updated: ${installed.lines().lastOrNull()}")
         world.isOldApp = false
         openApp()
