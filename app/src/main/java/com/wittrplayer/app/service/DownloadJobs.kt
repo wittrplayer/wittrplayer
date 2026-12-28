@@ -71,12 +71,24 @@ class DownloadJobs @Inject constructor(
     /** When a job that waits may start, as far as this process knows. */
     private val startsAt = mutableMapOf<Kind, Long>()
 
-    override suspend fun update() = update(notBefore = 0)
+    /** How many jobs in a row found nothing to start. */
+    private var idleJobs = 0
 
-    /** @param notBefore the least delay in milliseconds, for a job that just ended because nothing could start */
-    suspend fun update(notBefore: Long) {
+    override suspend fun update() {
         QuietStart.await()
-        lock.withLock { plan(notBefore) }
+        lock.withLock {
+            idleJobs = 0
+            plan(notBefore = 0)
+        }
+    }
+
+    /** After a job that ended by itself. @param foundWork false when nothing could start in it */
+    suspend fun jobEnded(foundWork: Boolean) {
+        QuietStart.await()
+        lock.withLock {
+            idleJobs = if (foundWork) 0 else idleJobs + 1
+            plan(notBefore = pauseAfter(idleJobs))
+        }
     }
 
     private suspend fun plan(notBefore: Long) {
@@ -159,6 +171,15 @@ class DownloadJobs @Inject constructor(
     }
 
     companion object {
+        private const val PAUSE_MS = 30_000L
+        private const val LONGEST_PAUSE_MS = 15 * 60_000L
+
+        /**
+         * The least delay until the next job. Android starts a job because it thinks that the network is right, and the app can think
+         * otherwise. Every 30 seconds would then go on for as long as they disagree, so the pause doubles, up to a quarter of an hour.
+         */
+        fun pauseAfter(idleJobs: Int): Long = (PAUSE_MS shl (idleJobs - 1).coerceIn(0, 10)).coerceAtMost(LONGEST_PAUSE_MS)
+
         /**
          * Android cannot reach the internet on every network that works, and would never start a job there. So while a download
          * has not had its one try on such a network, the job does not wait for Android's check. After that it does, or the app

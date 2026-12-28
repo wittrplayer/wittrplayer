@@ -27,6 +27,14 @@ class DownloadJobsTest {
         assertFalse(DownloadJobs.needsUnprovenNetwork(hasInternet = false, Connection.UNMETERED, emptyList()))
     }
 
+    /** Android can start a job for a network on which the app itself starts nothing. It must not go on every half minute. */
+    @Test
+    fun `jobs that find nothing to start come less and less often`() {
+        assertEquals("after a job that did its work", 30_000L, DownloadJobs.pauseAfter(0))
+        assertEquals(listOf(30_000L, 60_000L, 120_000L, 240_000L, 480_000L, 900_000L, 900_000L), (1..7).map(DownloadJobs::pauseAfter))
+        assertEquals(900_000L, DownloadJobs.pauseAfter(5_000))
+    }
+
     @Test
     fun `a checked network, or none at all, needs nothing special`() {
         assertFalse(DownloadJobs.needsUnprovenNetwork(hasInternet = true, Connection.UNMETERED, listOf(item(Stage.WAITING))))

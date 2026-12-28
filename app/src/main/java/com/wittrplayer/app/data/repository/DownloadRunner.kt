@@ -79,6 +79,8 @@ data class LineStatus(val check: Long = 0, val items: List<LineItem> = emptyList
     /** Something downloads or can start now. */
     val isBusy: Boolean get() = items.any { !it.stage.isWaiting || it.stage == Stage.WAITING }
 
+    val isDownloading: Boolean get() = items.any { !it.stage.isWaiting }
+
     /** The same for downloads of the user, which also count while they wait a moment to try again. */
     val isBusyForUser: Boolean get() = items.any { it.isManual && (!it.stage.isWaiting || it.stage == Stage.WAITING || it.stage == Stage.RETRYING) }
 }

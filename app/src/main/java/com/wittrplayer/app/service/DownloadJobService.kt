@@ -35,9 +35,6 @@ interface DownloadDependencies {
 
 private fun android.content.Context.downloads() = EntryPointAccessors.fromApplication(applicationContext, DownloadDependencies::class.java)
 
-/** After a job that found nothing to start, so a disagreement with Android about the network does not make a loop. */
-private const val PAUSE_AFTER_IDLE_MS = 30_000L
-
 /** Runs the downloads as a job of Android, see [DownloadJobs]. Not an `@AndroidEntryPoint`: see [canUseHilt]. */
 class DownloadJobService : JobService() {
 
@@ -60,15 +57,16 @@ class DownloadJobService : JobService() {
             else -> { line -> line.items.none { it.isManual && kind.isFor(it) } }
         }
         work[params.jobId] = scope.launch {
+            var foundWork = false
             logErrors(TAG, "Downloading in the job $kind") {
                 // The work for the user is only for what the user asked for. Automatic downloads have the other jobs.
-                downloads.notification.showWhile { downloads.runner.runUntil(onlyForUser = kind.isForUser, isDone) }
+                downloads.notification.showWhile { downloads.runner.runUntil(onlyForUser = kind.isForUser) { foundWork = foundWork || it.isDownloading; isDone(it) } }
             }
             downloads.jobs.active -= kind
             work -= params.jobId
             jobFinished(params, false)
             delay(300)   // Android would stop the job once more when it is planned again too soon
-            logErrors(TAG, "Planning the next job") { downloads.jobs.update(PAUSE_AFTER_IDLE_MS) }
+            logErrors(TAG, "Planning the next job") { downloads.jobs.jobEnded(foundWork) }
         }
         return true
     }
@@ -117,18 +115,19 @@ class DownloadService : Service() {
         val before = work
         work = scope.launch {
             before?.join()
+            var foundWork = false
             val wakeLock = getSystemService<PowerManager>()?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WittrPlayer:downloads")
             wakeLock?.acquire()
             try {
                 logErrors("WP.DownloadService", "Downloading for the user") {
-                    downloads.notification.showWhile { downloads.runner.runUntil(onlyForUser = true) { !it.isBusyForUser } }
+                    downloads.notification.showWhile { downloads.runner.runUntil(onlyForUser = true) { foundWork = foundWork || it.isDownloading; !it.isBusyForUser } }
                 }
             } finally {
                 wakeLock?.release()
             }
             downloads.jobs.active -= DownloadService::class
             stopSelf(startId)
-            logErrors("WP.DownloadService", "Planning the next job") { downloads.jobs.update(PAUSE_AFTER_IDLE_MS) }
+            logErrors("WP.DownloadService", "Planning the next job") { downloads.jobs.jobEnded(foundWork) }
         }
         return START_NOT_STICKY   // the job that waits as a safety net goes on
     }
