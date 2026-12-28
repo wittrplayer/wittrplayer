@@ -272,9 +272,14 @@ class DownloadRepositoryImpl @Inject constructor(
         feedDao.observeOwnWifiOnly().distinctUntilChanged()
     ) { _, _, _, _ -> }.conflate()
 
+    /** Listens to the network for as long as there is anything in the list, and not once more for each download that comes or goes. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun getActiveDownloads(): Flow<List<ActiveDownload>> = episodeDao.getActiveDownloads().distinctUntilChanged()
-        .flatMapLatest { episodes -> if (episodes.isEmpty()) flowOf(emptyList()) else conditionsChanged.transformLatest { followProgress(episodes) } }
+    override fun getActiveDownloads(): Flow<List<ActiveDownload>> = episodeDao.getActiveDownloads().map { it.isEmpty() }.distinctUntilChanged()
+        .flatMapLatest { isEmpty ->
+            if (isEmpty) flowOf(emptyList())
+            else combine(episodeDao.getActiveDownloads().distinctUntilChanged(), conditionsChanged) { episodes, _ -> episodes }
+                .transformLatest { episodes -> if (episodes.isEmpty()) emit(emptyList()) else followProgress(episodes) }
+        }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 

@@ -64,6 +64,17 @@ class WaitingDownloadsTest {
         assertTrue("the same listener heard it", bed.networks.asked.get() <= asked + 1)
     }
 
+    /** The list listened to the network anew for each download that finished: 300 times a minute after the import of a long list. */
+    @Test
+    fun whileManyFinish_theListListensToTheNetworkOnce() = showing {
+        addWaiting(12)
+        awaitStage(Stage.WAITING)
+        val asked = bed.networks.asked.get()
+        bed.finishDownloads()
+        withTimeout(5_000) { while (shown.isNotEmpty()) delay(20) }
+        assertTrue("asked ${bed.networks.asked.get() - asked} times", bed.networks.asked.get() - asked <= 1)   // the downloads themselves
+    }
+
     /** The ten seconds of the timer used to find these out. */
     @Test
     fun aSettingAboutWifi_showsAtOnce_theGeneralOneAndThatOfThePodcast() = showing {
