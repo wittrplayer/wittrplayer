@@ -291,6 +291,23 @@ class Device(val serial: String, private val sdk: Sdk) {
         throw RigProblem("The storage of the device was not ready after two minutes")
     }
 
+    /**
+     * After a restart Android itself needs the processor for a minute. With the load of a slow run on top of that, its own home screen,
+     * phone app and status bar get "not responding", and so does any app that opens: that says nothing about the app.
+     */
+    fun awaitQuiet() {
+        fun ticks() = sh("head -1 /proc/stat").trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+        var quiet = 0
+        val until = System.currentTimeMillis() + 120_000
+        while (quiet < 2 && System.currentTimeMillis() < until) {
+            val before = ticks()
+            Thread.sleep(4000)
+            val spent = ticks().zip(before) { now, then -> now - then }
+            // The fourth number is the time that the processor had nothing to do, the fifth that it waited for the storage
+            if (spent.size > 4 && spent[3] + spent[4] > spent.take(8).sum() * 6 / 10) quiet++ else quiet = 0
+        }
+    }
+
     /** Keeps the processor busy, and makes the connection a slow mobile one. */
     fun slow(isSlow: Boolean) {
         patience = if (isSlow) 300 else 60

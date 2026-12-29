@@ -218,7 +218,7 @@ object Steps {
     fun restart() = Step("The phone restarts", leavesAppGone = true) {
         device.restart(::now)
         device.startLogcat(dir.resolve("logcat.txt"), isFresh = false)
-        if (isSlow) device.slow(true)
+        if (isSlow) { device.awaitQuiet(); device.slow(true) }
         reachDirectory()
         world.isInCall = false
     }
