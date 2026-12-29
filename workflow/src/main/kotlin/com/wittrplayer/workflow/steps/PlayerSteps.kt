@@ -162,9 +162,17 @@ object PlayerSteps {
         tap(at)
         Thread.sleep(700)
         // When the episode before it ends at that moment, the app may ask about the one after it, and the tap closes that question
-        if (!waitUntil(4) { has("Mobile data") || stateNow()?.current == episode.id }) {
-            note("Nothing came of the tap, and the user taps again")
-            tap(button)
+        val came = waitUntil(4) { has("Mobile data") || stateNow()?.current == episode.id }
+        when (afterTapOnPlay(came, stateNow()?.byId?.get(episode.id)?.playState)) {
+            AfterTap.STARTED -> Unit
+            // It stood at its last moment, as after "Skip forward" while paused. The app then goes on with the next one, and that is right
+            AfterTap.ENDED -> {
+                note("$episode stood at its end, and was over at once")
+                if (again > 0) return startEpisode(pick, saysYes, oldestFirst, again - 1)
+                journal.expectPlaying = null
+                return
+            }
+            AfterTap.NOTHING -> { note("Nothing came of the tap, and the user taps again"); tap(button) }
         }
         expectAfterPlay(episode, answerMobileData(episode, saysYes))
         if (world.net == Net.OFF || server.audio != AudioMode.OK) journal.expectPlaying = null
@@ -225,4 +233,13 @@ object PlayerSteps {
         Thread.sleep(2500)
         note(if (device.pid() == null) "The app is gone" else "The app still runs, ${if (device.playing().isPlaying) "and plays" else "and does not play"}")
     }
+}
+
+internal enum class AfterTap { STARTED, ENDED, NOTHING }
+
+/** What a tap on "Play" led to. [came]: the episode is in the player, or the app asks about mobile data. [playState]: of the episode, after the tap. */
+internal fun afterTapOnPlay(came: Boolean, playState: String?): AfterTap = when {
+    playState == "PLAYED" -> AfterTap.ENDED
+    came -> AfterTap.STARTED
+    else -> AfterTap.NOTHING
 }
