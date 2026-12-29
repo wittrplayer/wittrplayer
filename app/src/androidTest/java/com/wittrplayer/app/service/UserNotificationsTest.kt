@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import com.wittrplayer.app.data.settings.NotificationSetting
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -31,6 +32,8 @@ class UserNotificationsTest {
             .grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
         PlaybackNotificationManager(context).createNotificationChannels()
         manager.cancelAll()
+        // Android takes them away a moment later. What a test before this one downloaded would be counted here
+        runBlocking { withTimeoutOrNull(5_000) { while (manager.activeNotifications.isNotEmpty()) delay(50) } }
     }
 
     @After

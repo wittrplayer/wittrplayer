@@ -108,5 +108,9 @@ and afterwards `adb shell wm size reset` and `adb shell wm density reset`.
 - **Android 8: the text-to-speech app** (`com.svox.pico`) sometimes crashes and its dialog takes the focus from a test. That is no fault of
   the app: close the dialog and run the class again.
 - **Android 17** can show "System UI isn't responding" right after it starts. Wait or dismiss it before a run.
+- **`SystemDownloadsTest` needs an emulator with working DNS.** With `-dns-server 127.0.0.1` Android never finds its network checked, and its own
+  download service waits for one that is: the test then times out on every version.
+- **Do not uninstall the app from an image that has it** before the device tests, but install over it (`adb install -r`). On Android 11 and later the new
+  installation could not write in the download folder of the old one, and every test with a file failed with "Permission denied".
 - **A busy machine.** Running Gradle (lint, release builds) while the three emulators test slows them down. The tests must hold then too;
   one that does not has a fault in it, as `StopWhenClosedDeviceTest` had.
