@@ -39,7 +39,7 @@ class LargeFeedTest {
             InstrumentationRegistry.getInstrumentation().targetContext, WittrPlayerDatabase::class.java
         ).build()
         repository = EpisodeRepositoryImpl(
-            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao()
+            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao(), myOrderOf(db)
         )
         feedId = db.feedDao().upsertFeed(FeedEntity(url = "https://example.com/feed", title = "Feed"))
         ids = repository.upsertFromRss(feedId, (1..size).map(::rss))

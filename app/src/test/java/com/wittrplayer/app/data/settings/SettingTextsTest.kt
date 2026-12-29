@@ -1,5 +1,7 @@
 package com.wittrplayer.app.data.settings
 
+import com.wittrplayer.app.ui.screens.settings.MY_EPISODES_PLACE_NOTE
+import com.wittrplayer.app.ui.screens.settings.MY_EPISODES_PLACE_TITLE
 import com.wittrplayer.app.data.local.entity.DownloadStrategy
 import com.wittrplayer.app.data.local.entity.FeedProblem
 import com.wittrplayer.app.data.local.entity.NextEpisode
@@ -38,7 +40,14 @@ class SettingTextsTest {
     fun `the settings about My Episodes are stored as before`() {
         assertEquals("add_automatic_downloads_to_my_episodes", AppSettings.ADD_AUTO_DOWNLOADS.name)
         assertEquals("add_manual_downloads_to_my_episodes", AppSettings.ADD_MANUAL_DOWNLOADS.name)
-        assertEquals("manual_downloads_on_top", AppSettings.MANUAL_DOWNLOADS_ON_TOP.name)
+        assertEquals("manual_downloads_on_top", AppSettings.DOWNLOADS_ON_TOP.name)
+    }
+
+    @Test
+    fun `the place in My Episodes says when it counts`() {
+        assertEquals("Where they go in My Episodes", MY_EPISODES_PLACE_TITLE)
+        assertEquals("This counts for both kinds of download, and only when My Episodes is sorted by \"My order\".", MY_EPISODES_PLACE_NOTE)
+        assertEquals("My order", MyEpisodesSort.MY_ORDER.title)
     }
 
     /** A podcast chooses between on, off and the global value, so there the two words are the choices. */

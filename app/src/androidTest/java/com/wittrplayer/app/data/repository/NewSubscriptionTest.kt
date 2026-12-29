@@ -28,7 +28,7 @@ class NewSubscriptionTest {
                 <enclosure url="${bed.server.url("/$n.mp3")}" type="audio/mpeg"/></item>"""
         }
         bed.server.pages["/feed.rss"] = """<?xml version="1.0"?><rss version="2.0"><channel><title>Long feed</title>$items</channel></rss>"""
-        PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, bed.db.feedDao()).seedDefaultPlaylistsIfNeeded()
+        PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, bed.db.feedDao(), myOrderOf(bed.db)).seedDefaultPlaylistsIfNeeded()
     }
 
     @After
@@ -55,7 +55,7 @@ class NewSubscriptionTest {
 
         assertEquals(emptyList<Long>(), bed.downloads.getActiveDownloads().first().map { it.episode.id })
         assertEquals(listOf(active.single().id), bed.downloads.getDownloadedSummaries().first().map { it.id })
-        assertEquals(listOf(active.single().id), bed.episodeRepository.getMyEpisodes().first().map { it.id })
+        assertEquals(listOf(active.single().id), bed.episodeRepository.getMyEpisodes().first().episodes.map { it.id })
         assertEquals(
             EPISODES - 1,
             bed.episodes.getEpisodesForFeedList(feed.id).count { it.downloadState == DownloadStateEnum.NOT_DOWNLOADED }

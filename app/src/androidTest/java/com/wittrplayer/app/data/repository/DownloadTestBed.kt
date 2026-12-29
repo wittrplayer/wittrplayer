@@ -67,7 +67,7 @@ class DownloadTestBed {
         db.queueSnapshotDao()
     )
     val episodeRepository = EpisodeRepositoryImpl(
-        db, episodes, db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao()
+        db, episodes, db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao(), MyEpisodesList(db, settings)
     )
     /** What is in the folder of a folder feed. Throw here for a folder that cannot be read. */
     var folderFiles: () -> List<FolderFile> = { error("no folder") }

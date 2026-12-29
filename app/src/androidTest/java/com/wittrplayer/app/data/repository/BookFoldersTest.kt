@@ -211,7 +211,7 @@ class BookFoldersTest {
     @Test
     fun sorting_leavesMyEpisodesAlone_andLastsForThatFolderOnly() = runBlocking {
         fill()
-        PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, feedDao).seedDefaultPlaylistsIfNeeded()
+        PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, feedDao, myOrderOf(bed.db)).seedDefaultPlaylistsIfNeeded()
         add("Books", FolderChoice.SEPARATE_BOOKS)
         val guide = feedDao.getFolderFeeds().single { it.title == "Guide" }
         bed.episodeRepository.addToMyEpisodes(episode("/10.mp3").id)

@@ -4,6 +4,7 @@ import com.wittrplayer.app.data.local.entity.PlayState
 import kotlinx.coroutines.flow.Flow
 import com.wittrplayer.app.data.local.dao.RemovedFromQueue
 import com.wittrplayer.app.data.local.entity.EpisodeEntity
+import com.wittrplayer.app.data.settings.MyEpisodesSort
 import com.wittrplayer.app.data.local.entity.EpisodeSummary
 import com.wittrplayer.app.data.local.entity.QueueSnapshotEntity
 
@@ -46,16 +47,17 @@ interface EpisodeRepository {
     fun getActiveQueueSnapshot(): Flow<QueueSnapshotEntity?>
 
     // ── My Episodes ───────────────────────────────────────────────────────────
-    /**
-     * Returns My Episodes in the user-defined order stored in ManualPlaylistEpisodeCrossRef.
-     */
-    fun getMyEpisodes(): Flow<List<EpisodeEntity>>
+    /** My Episodes in the order that shows, see [MyEpisodesList]. */
+    fun getMyEpisodes(): Flow<MyEpisodes>
+
+    /** "Sort by" in the menu of My Episodes. */
+    suspend fun sortMyEpisodes(sort: MyEpisodesSort)
 
     // ── What to Play sections ─────────────────────────────────────────────────
     fun getRecentlyPlayed(limit: Int = 5): Flow<List<EpisodeEntity>>
     fun getStarredEpisodes(limit: Int = 50): Flow<List<EpisodeEntity>>
 
-    /** Adds the episode at the end of My Episodes. Downloads are added automatically, see EpisodeDao.markDownloadComplete. */
+    /** Adds the episode to My Episodes, at the end of the user's own order. Downloads are added automatically, see EpisodeDao.markDownloadComplete. */
     suspend fun addToMyEpisodes(episodeId: Long)
 
     /**
@@ -68,7 +70,7 @@ interface EpisodeRepository {
     suspend fun restoreToMyEpisodes(removed: RemovedFromMyEpisodes)
 
     /**
-     * Puts My Episodes in the order of [orderedEpisodeIds]. A queue that was started from My Episodes follows, unless it
+     * Changes "My order" of My Episodes to [orderedEpisodeIds]. A queue that was started from My Episodes follows, unless it
      * was shuffled or has an order of its own.
      */
     suspend fun reorderMyEpisodes(orderedEpisodeIds: List<Long>)

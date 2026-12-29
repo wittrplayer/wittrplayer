@@ -23,6 +23,7 @@ import com.wittrplayer.app.data.local.entity.EpisodeEntity
 import com.wittrplayer.app.data.local.entity.FeedEntity
 import com.wittrplayer.app.data.repository.silence
 import com.wittrplayer.app.data.settings.AppSettings
+import com.wittrplayer.app.data.settings.MyEpisodesSort
 import com.wittrplayer.app.di.settingsStore
 import com.wittrplayer.app.service.MobileDataPrompts
 import com.wittrplayer.app.service.PlaybackMessages
@@ -84,6 +85,7 @@ class CarTest {
             db.episodeDao().appendToMyEpisodes(id, false)
         }
         db.episodeDao().reorderMyEpisodes(ids)
+        settings.edit { it[AppSettings.MY_EPISODES_SORT] = MyEpisodesSort.MY_ORDER.name }
         errors.clear()
         PlaybackMessages.message.value = null
     }
@@ -93,7 +95,7 @@ class CarTest {
         CarAccess.testCarPackages = emptySet()
         instrumentation.runOnMainSync { browser?.release() }
         wifiBefore?.let { (name, value) -> shell("cmd netpolicy set metered-network $name $value") }
-        settings.edit { it.remove(AppSettings.STREAM_ON_WIFI_ONLY) }
+        settings.edit { it.remove(AppSettings.STREAM_ON_WIFI_ONLY); it.remove(AppSettings.MY_EPISODES_SORT) }
         context.startService(PlaybackService.intent(context, PlaybackService.ACTION_STOP_PLAYBACK))
         waitUntil("stopped") { PlaybackStateHolder.currentlyPlayingEpisodeId !in ids }
         db.queueSnapshotDao().deactivateAllSnapshots()
@@ -176,6 +178,17 @@ class CarTest {
         assertEquals(setOf("Car episode 2", "The Pogmanay special", "Car episode 4"), downloads.titles().toSet())
         // Nothing plays yet
         assertEquals(emptyList<String>(), car.children(CarLibrary.CONTINUE).titles())
+    }
+
+    @Test
+    fun myEpisodes_hasTheOrderOfSortBy_andPlaysInIt() {
+        runBlocking { settings.edit { it[AppSettings.MY_EPISODES_SORT] = MyEpisodesSort.NEWEST_FIRST.name } }
+        val car = connect()
+        val shown = car.children(CarLibrary.MY).titles().filter { "Car" in it || "Pogmanay" in it }
+        assertEquals(listOf("Car episode 4", "The Pogmanay special", "Car episode 2", "Car episode 1"), shown)
+        car.ask(car.entry(CarLibrary.MY, "Car episode 4"))
+        waitForPlaying(4)
+        assertEquals(ids.reversed(), upNext().filter { it in ids })
     }
 
     @Test

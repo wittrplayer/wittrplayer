@@ -21,6 +21,7 @@ import com.wittrplayer.app.data.local.entity.QueueSnapshotEntity
 import com.wittrplayer.app.data.local.entity.QueueSnapshotItemEntity
 import com.wittrplayer.app.data.local.entity.SmartPlaylistEntity
 import com.wittrplayer.app.data.repository.DownloadTestBed
+import com.wittrplayer.app.data.repository.myOrderOf
 import com.wittrplayer.app.data.repository.PlaylistRepositoryImpl
 import com.wittrplayer.app.data.settings.AppSettings
 import org.junit.After
@@ -44,7 +45,7 @@ class BackupTest {
 
     private val bed = DownloadTestBed()
     private val db = bed.db
-    private val playlists = PlaylistRepositoryImpl(db.smartPlaylistDao(), bed.episodes, db.feedDao())
+    private val playlists = PlaylistRepositoryImpl(db.smartPlaylistDao(), bed.episodes, db.feedDao(), myOrderOf(db))
     private val backups = BackupManager(
         bed.context, db, bed.settings, bed.runner,
         DownloadedFiles(bed.context, db), playlists,
@@ -131,6 +132,7 @@ class BackupTest {
             it[AppSettings.THEME] = "dark"
             it[AppSettings.COLOUR] = "PLUM"
             it[AppSettings.MY_EPISODES_ARTWORK] = "EPISODE"
+            it[AppSettings.MY_EPISODES_SORT] = "BY_PODCAST"
             it[AppSettings.REMEMBER_CLOSED_CATEGORIES] = false
             it[AppSettings.SHOW_UNPLAYED_COUNTS] = true
             it[AppSettings.AUTOPLAY_NEWER_NEXT] = false

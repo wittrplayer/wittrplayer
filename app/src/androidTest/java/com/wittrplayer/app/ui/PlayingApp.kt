@@ -80,8 +80,8 @@ abstract class PlayingApp {
             db.episodeDao().joinMyEpisodes(id, 1)
             db.episodeDao().appendToMyEpisodes(id, false)
         }
-        db.episodeDao().reorderMyEpisodes(ids)   // at the top, whatever an emulator has in the list already
-        settings.edit { it.remove(AppSettings.FLOATING_MINI_PLAYER); it.remove(AppSettings.MINI_PLAYER_SIZE) }
+        db.episodeDao().reorderMyEpisodes(ids)   // newest first is the same order
+        settings.edit { it.remove(AppSettings.FLOATING_MINI_PLAYER); it.remove(AppSettings.MINI_PLAYER_SIZE); it.remove(AppSettings.MY_EPISODES_SORT) }
         // The app itself, without the welcome of a new installation
         compose.runOnUiThread {
             compose.activity.setContent {
@@ -98,7 +98,7 @@ abstract class PlayingApp {
     fun remove() = runBlocking {
         compose.activity.startService(PlaybackService.intent(compose.activity, PlaybackService.ACTION_STOP_PLAYBACK))
         repeat(100) { if (PlaybackStateHolder.currentlyPlayingEpisodeId in ids) Thread.sleep(100) }
-        settings.edit { it.remove(AppSettings.FLOATING_MINI_PLAYER); it.remove(AppSettings.MINI_PLAYER_SIZE) }
+        settings.edit { it.remove(AppSettings.FLOATING_MINI_PLAYER); it.remove(AppSettings.MINI_PLAYER_SIZE); it.remove(AppSettings.MY_EPISODES_SORT) }
         db.queueSnapshotDao().deactivateAllSnapshots()
         db.feedDao().getFeedById(feedId)?.let { db.feedDao().deleteFeed(it) }
         folder.deleteRecursively()

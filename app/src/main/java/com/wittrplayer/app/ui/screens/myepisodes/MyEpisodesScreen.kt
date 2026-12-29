@@ -107,11 +107,15 @@ import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.wittrplayer.app.ui.frame.clearOfPlayer
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.runtime.SideEffect
+import com.wittrplayer.app.data.settings.MyEpisodesSort
+import com.wittrplayer.app.ui.components.OptionPickerDialog
 
 /**
- * "What to Play" landing screen: My Episodes in the user's own order (§7.5), in the original BeyondPod layout.
- * The menu of a card moves it up, down or to the top, and removes it. "Reorder" in the menu of the screen shows a handle on every card
- * until "Done". A swipe never changes a row, here or on any other screen.
+ * "What to Play" landing screen: My Episodes in the order of "Sort by" (§7.5), in the original BeyondPod layout.
+ * In "My order" the menu of a card moves it up, down or to the top, and "Reorder" in the menu of the screen shows a handle on every card
+ * until "Done". In every other order an episode has the place that the order gives it. A swipe never changes a row, here or on any other screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,6 +134,8 @@ fun MyEpisodesScreen(
 
     // The rows as they are on screen. The service makes them the queue once an episode can play.
     val visibleEpisodes = (uiState as? MyEpisodesUiState.Success)?.episodes.orEmpty()
+    val sort = (uiState as? MyEpisodesUiState.Success)?.sort
+    val isMyOrder = sort == MyEpisodesSort.MY_ORDER
     val visibleIds = visibleEpisodes.map { it.id }
     val messages = LocalMessages.current
     val scope = rememberCoroutineScope()
@@ -143,9 +149,20 @@ fun MyEpisodesScreen(
 
     // While the user orders the list: every card has a handle, and nothing else on it can be hit by accident
     var isReordering by rememberSaveable { mutableStateOf(false) }
-    if (visibleIds.size < 2 || actions.selection.isSelecting) isReordering = false
+    if (visibleIds.size < 2 || actions.selection.isSelecting || (sort != null && !isMyOrder)) isReordering = false
     BackHandler(isReordering) { isReordering = false }
     val artwork = LocalCardPlayer.current.listArtwork()
+
+    var showSort by rememberSaveable { mutableStateOf(false) }
+    if (showSort && sort != null) OptionPickerDialog(
+        title     = "Sort by",
+        options   = MyEpisodesSort.entries,
+        current   = sort,
+        label     = MyEpisodesSort::title,
+        onSelect  = viewModel::sortBy,
+        onDismiss = { showSort = false },
+        detail    = { if (it == MyEpisodesSort.MY_ORDER) "Starts from the order you see now. You can then move episodes." else null }
+    )
 
     var showClearDialog by remember { mutableStateOf(false) }
     if (showClearDialog) {
@@ -180,8 +197,20 @@ fun MyEpisodesScreen(
                         val hasEpisodes = visibleIds.isNotEmpty()
                         entry("Play All", Icons.Default.PlayArrow, hasEpisodes) { playAll(visibleEpisodes.unfinishedIds()) }
                         entry("Shuffle", Icons.Default.Shuffle, hasEpisodes) { playAll(visibleEpisodes.unfinishedIds().shuffled()) }
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Sort by")
+                                    if (sort != null) Text(
+                                        sort.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
+                            onClick = { close(); showSort = true }
+                        )
                         if (isReordering) entry("Done reordering", Icons.Default.Check) { isReordering = false }
-                        else entry("Reorder", Icons.Default.SwapVert, visibleIds.size > 1) { isReordering = true }
+                        else if (isMyOrder) entry("Reorder", Icons.Default.SwapVert, visibleIds.size > 1) { isReordering = true }
                         entry("Search podcasts", Icons.Default.Search) { navController.navigate(Screen.PodcastSearch.route) }
                         entry("Update all", Icons.Default.Refresh) { viewModel.refresh() }
                         entry("Clear My Episodes", Icons.Default.ClearAll, hasEpisodes) { showClearDialog = true }
@@ -225,7 +254,8 @@ fun MyEpisodesScreen(
                         // The order on screen, which is ahead of the database during and just after a drag. The episodes
                         // themselves come from the state, because that also changes during a drag, while one plays.
                         var order by remember { mutableStateOf(visibleIds) }
-                        val rank = order.withIndex().associate { (index, id) -> id to index }
+                        // In a sorted list nobody moves anything, so what shows is always what the database gives
+                        val rank = (if (isMyOrder) order else visibleIds).withIndex().associate { (index, id) -> id to index }
                         val rows = state.episodes.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
                         val currentRows by rememberUpdatedState(rows)
 
@@ -246,6 +276,16 @@ fun MyEpisodesScreen(
                                 staysAtTop = false
                                 listState.scrollToItem(0)
                             }
+                        }
+
+                        // A list keeps its place by the card at its top. At its very top that would hide a new episode that goes first
+                        val shownBefore = remember { mutableStateOf(state.sort to visibleIds) }
+                        SideEffect {
+                            val (sortBefore, idsBefore) = shownBefore.value
+                            if (sortBefore == state.sort && idsBefore == visibleIds) return@SideEffect
+                            shownBefore.value = state.sort to visibleIds
+                            val isAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                            if (sortBefore != state.sort || (!isMyOrder && isAtTop)) listState.requestScrollToItem(0)
                         }
 
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = CARD_GAP / 2).clearOfPlayer()) {
@@ -276,7 +316,7 @@ fun MyEpisodesScreen(
                                         actions = actions,
                                         dragHandleModifier = if (!isReordering) null
                                             else Modifier.draggableHandle(onDragStopped = { viewModel.reorder(currentRows.map { it.id }) }),
-                                        extras = listOfNotNull(
+                                        extras = if (!isMyOrder) emptyList() else listOfNotNull(
                                             ExtraMenuItem("Move to top", Icons.Default.VerticalAlignTop) { move(-rows.size) }.takeIf { index > 0 },
                                             ExtraMenuItem("Move up", Icons.Default.ArrowUpward) { move(-1) }.takeIf { index > 0 },
                                             ExtraMenuItem("Move down", Icons.Default.ArrowDownward) { move(1) }.takeIf { index < rows.lastIndex }

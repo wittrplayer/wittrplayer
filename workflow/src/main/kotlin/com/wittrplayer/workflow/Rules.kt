@@ -15,6 +15,7 @@ object Rules {
             positions(run, before, after)
             limits(run, before, after)
             lists(run, before, after)
+            newInMyEpisodes(run, before, after)
             impossible(run, before, after)
             books(run, before, after)
         }
@@ -22,6 +23,7 @@ object Rules {
         stuck(run, after)
         mobileData(run, before, after, served)
         settings(run, after)
+        orderOnScreen(run, after)
         screen(run, after)
     }
 
@@ -169,6 +171,56 @@ object Rules {
             // A manual download can be put next while My Episodes plays; the rig starts none in such a step
             if (!isRest) run.fail("Lists", "Up next changed by itself: it was ${names(before, before.waiting)} and is ${names(after, after.waiting)}")
         }
+    }
+
+    // 15 ── What the app downloads shows in My Episodes, in its place ─────────
+
+    /**
+     * With "Episodes the app downloads for me" on, every automatic download is in My Episodes. The one exception is written down in the
+     * specification (§7.5): only podcasts that download "The newest episodes" add theirs. One that is followed "From the oldest, in order" does not.
+     */
+    private fun newInMyEpisodes(run: Run, before: AppState, after: AppState) {
+        val came = after.episodes.filter { now ->
+            val was = before.byId[now.id]
+            val feed = after.feed(now)
+            now.isDownloaded && !now.isManual && was?.isDownloaded != true && feed?.isFolder == false && now.playState != "PLAYED" &&
+                now.id !in run.journal.leftMyEpisodes && now.id !in run.journal.deleted &&
+                run.effective(feed, "autoAddToMyEpisodes", "add_automatic_downloads_to_my_episodes", "true") in listOf("true", "1") &&
+                run.effective(feed, "downloadStrategy", "global_download_strategy", "DOWNLOAD_NEWEST") == "DOWNLOAD_NEWEST"
+        }
+        came.filter { it.id !in after.myEpisodes }.forEach { run.fail("Lists", "The app downloaded $it by itself, and it is not in My Episodes") }
+        // In "My order" the place is stored. The other orders are seen on the screen, see orderOnScreen
+        if (after.sort != "MY_ORDER" || before.sort != "MY_ORDER" || run.journal.changedMyEpisodes) return
+        val new = came.map { it.id }.filter { it !in before.myEpisodes }.toSet()
+        val onTop = after.setting("manual_downloads_on_top") != "false"
+        val stayed = before.myEpisodes.filter { it in after.myEpisodes }.toSet()
+        MyEpisodes.wrongEnd(after.myEpisodes, stayed, new, onTop)?.let {
+            run.fail("Lists", "${after.byId[it]} came into My Episodes by itself and should be at the ${if (onTop) "top" else "bottom"}, and is number ${after.myEpisodes.indexOf(it) + 1} of ${after.myEpisodes.size}")
+        }
+    }
+
+    /** When My Episodes is on the screen, its cards are in the order that "Sort by" says. */
+    internal fun orderOnScreen(run: Run, first: AppState) {
+        var state = first
+        // The list and the database are read one after the other, and an episode can come in between. What is wrong stays wrong
+        for (look in 0 until 3) {
+            val (above, below) = MyEpisodes.outOfPlace(cards(state), state.shown) ?: return
+            if (look == 2) return run.fail("Lists", "My Episodes is sorted by ${state.sort}, and shows ${state.byId[above]} above ${state.byId[below]}")
+            Thread.sleep(2500)
+            state = run.stateNow() ?: return
+        }
+    }
+
+    /** The episodes that the screen My Episodes shows, from top to bottom. Empty when something else is on the screen. */
+    private fun cards(state: AppState): List<Long> {
+        val screen = state.screen
+        if (screen.isFrozen || screen.hasDialog || screen.has("Close panel") || screen.has("Back") || screen.has("Done") || !screen.has("My Episodes")) return emptyList()
+        if (screen.tagged("player_sheet") != null) return emptyList()
+        val player = screen.tagged("mini_player")
+        // Two episodes with the same title cannot be told apart. The files of a book by podcast have the order of the book
+        val mine = state.shown.mapNotNull(state.byId::get).filter { state.sort != "BY_PODCAST" || it.filePath == null }.groupBy { it.title }.filterValues { it.size == 1 }
+        return screen.top.filter { node -> node.text in mine && (player == null || screen.ancestors(node).none { it === player }) }
+            .sortedBy { it.top }.map { mine.getValue(it.text!!).single().id }.distinct()
     }
 
     private fun names(state: AppState, ids: List<Long>) = ids.map { state.byId[it]?.title?.take(24) ?: "episode $it" }.toString()

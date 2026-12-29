@@ -129,7 +129,7 @@ class CarLibrary @Inject constructor(
 
     private suspend fun myEpisodes(): List<MediaItem> {
         val titles = feedTitles()
-        return episodes.getMyEpisodes().first().take(MAX_ITEMS).map {
+        return episodes.getMyEpisodes().first().episodes.take(MAX_ITEMS).map {
             episodeItem(PlayId(PlayId.MY, it.id).toString(), it.title, titles[it.feedId], it.duration, it.playPosition, it.playState, it.isFinishedNow(), it.downloadState)
         }
     }
@@ -197,7 +197,7 @@ class CarLibrary @Inject constructor(
         return when (id.context) {
             PlayId.QUEUE -> CarPlay(id.episodeId, queueIndex = id.extra.toInt())
             PlayId.MY -> {
-                val list = episodes.getMyEpisodes().first().map { it.id }
+                val list = episodes.getMyEpisodes().first().episodes.map { it.id }
                 if (id.episodeId !in list) null else CarPlay(id.episodeId, newQueue = NewQueue(list, playlists.getMyEpisodesPlaylist()?.id))
             }
             PlayId.DOWNLOADS -> {

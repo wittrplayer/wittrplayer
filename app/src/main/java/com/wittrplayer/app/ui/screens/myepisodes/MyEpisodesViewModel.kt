@@ -22,13 +22,14 @@ import com.wittrplayer.app.data.local.entity.EpisodeEntity
 import com.wittrplayer.app.data.repository.EpisodeRepository
 import com.wittrplayer.app.data.repository.FeedRepository
 import com.wittrplayer.app.data.repository.PlaylistRepository
+import com.wittrplayer.app.data.settings.MyEpisodesSort
 import com.wittrplayer.app.domain.usecase.episode.GetMyEpisodesUseCase
 import com.wittrplayer.app.service.FeedUpdateWorker
 import javax.inject.Inject
 
 sealed interface MyEpisodesUiState {
     data object Loading : MyEpisodesUiState
-    data class Success(val episodes: List<EpisodeEntity>) : MyEpisodesUiState
+    data class Success(val episodes: List<EpisodeEntity>, val sort: MyEpisodesSort) : MyEpisodesUiState
     data class Error(val message: String) : MyEpisodesUiState
 }
 
@@ -44,10 +45,10 @@ class MyEpisodesViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-    /** My Episodes in the user's own order (§7.5). */
+    /** My Episodes in the order of "Sort by" (§7.5). */
     val uiState: StateFlow<MyEpisodesUiState> = getMyEpisodesUseCase()
         .distinctUntilChanged()   // Room asks again at every write to the episodes, also those of other lists
-        .map { episodes -> MyEpisodesUiState.Success(episodes) }
+        .map { MyEpisodesUiState.Success(it.episodes, it.sort) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -75,6 +76,10 @@ class MyEpisodesViewModel @Inject constructor(
     /** Saves the order after a drag. Call it on drop, not while dragging. */
     fun reorder(episodeIds: List<Long>) {
         viewModelScope.launch { episodeRepository.reorderMyEpisodes(episodeIds) }
+    }
+
+    fun sortBy(sort: MyEpisodesSort) {
+        viewModelScope.launch { episodeRepository.sortMyEpisodes(sort) }
     }
 
     fun clear() {

@@ -167,7 +167,7 @@ interface EpisodeDao {
     // isInMyEpisodes says what is in the list, manual_playlist_episodes in which order. Change them only here, so
     // they always change together. None of this touches the queue, the episode itself or its file.
 
-    /** Live list of My Episodes in the user's order. */
+    /** My Episodes in the user's own order. What shows can be sorted otherwise, see MyEpisodesList. */
     @Query("SELECT e.* $FROM_MY_EPISODES")
     fun getMyEpisodesOrdered(): Flow<List<EpisodeEntity>>
 
@@ -318,29 +318,28 @@ interface EpisodeDao {
     }
 
     /**
-     * Records a finished download, with the real file size, and adds the episode to My Episodes: an automatic download at
-     * the end, if its feed is set to, and a manual one at [manualPlace], unless that is null. An episode that is in the
-     * list already keeps its place.
+     * Records a finished download, with the real file size, and adds the episode to My Episodes, at [place] in the user's own
+     * order. An episode that is in the list already keeps its place.
      *
      * Does nothing when the episode is no longer being downloaded, because the user cancelled it in the last moment.
      *
      * @param addsAutomatic whether an automatic download of this feed is added, see FeedSettings.addsDownloadsToMyEpisodes
+     * @param addsManual the same for a download of the user
      * @param topIsAfter the episode that plays from My Episodes now. "Top" is then the place right after it, so the
      *                   download plays next.
      */
     @Transaction
     suspend fun markDownloadComplete(
         episodeId: Long, path: String, fileSizeBytes: Long, now: Long,
-        addsAutomatic: Boolean,
-        manualPlace: MyEpisodesPlace? = MyEpisodesPlace.TOP, topIsAfter: Long? = null
+        addsAutomatic: Boolean, addsManual: Boolean = true,
+        place: MyEpisodesPlace = MyEpisodesPlace.TOP, topIsAfter: Long? = null
     ): Int {
         val changed = storeFinishedDownload(episodeId, path, fileSizeBytes, now)
         if (changed == 0) return 0
-        if (addsAutomatic && autoJoinMyEpisodes(episodeId, now) > 0) {
+        val joins = addsAutomatic && autoJoinMyEpisodes(episodeId, now) > 0 || addsManual && manualDownloadJoinsMyEpisodes(episodeId, now) > 0
+        if (joins) {
             appendToMyEpisodes(episodeId, isAutoAdded = true)
-        } else if (manualPlace != null && manualDownloadJoinsMyEpisodes(episodeId, now) > 0) {
-            appendToMyEpisodes(episodeId, isAutoAdded = true)
-            if (manualPlace == MyEpisodesPlace.TOP) {
+            if (place == MyEpisodesPlace.TOP) {
                 val others = getMyEpisodesIds() - episodeId
                 val index = others.indexOf(topIsAfter) + 1
                 reorderMyEpisodes(others.take(index) + episodeId + others.drop(index))

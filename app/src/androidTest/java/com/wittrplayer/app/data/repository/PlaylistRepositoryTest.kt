@@ -38,7 +38,7 @@ class PlaylistRepositoryTest {
     private val db = Room.inMemoryDatabaseBuilder(
         InstrumentationRegistry.getInstrumentation().targetContext, WittrPlayerDatabase::class.java
     ).build()
-    private val repository = PlaylistRepositoryImpl(db.smartPlaylistDao(), db.episodeDao(), db.feedDao())
+    private val repository = PlaylistRepositoryImpl(db.smartPlaylistDao(), db.episodeDao(), db.feedDao(), myOrderOf(db))
 
     @After
     fun close() = db.close()

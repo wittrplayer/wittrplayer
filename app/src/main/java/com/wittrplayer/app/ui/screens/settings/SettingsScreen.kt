@@ -221,20 +221,18 @@ fun SettingsScreen(
                     SwitchPref(
                         title    = SharedSetting.ADD_MANUAL_DOWNLOADS_TITLE,
                         subtitle = SharedSetting.ADD_MANUAL_DOWNLOADS_EXPLANATION,
-                        checked  = state.manualDownloadPlace != null,
+                        checked  = state.addsManualDownloads,
                         onCheckedChange = viewModel::setAddManualDownloads
                     )
-                    state.manualDownloadPlace?.let { place ->
-                        ListPref(
-                            title    = "Where they go in My Episodes",
-                            subtitle = manualDownloadPlaceLabel(place),
-                            options  = MyEpisodesPlace.entries,
-                            current  = place,
-                            label    = ::manualDownloadPlaceLabel,
-                            note     = "Automatic downloads go to the bottom.",
-                            onSelect = viewModel::setManualDownloadsPlace
-                        )
-                    }
+                    ListPref(
+                        title    = MY_EPISODES_PLACE_TITLE,
+                        subtitle = "${myEpisodesPlaceLabel(state.myEpisodesPlace)}. $MY_EPISODES_PLACE_NOTE",
+                        options  = MyEpisodesPlace.entries,
+                        current  = state.myEpisodesPlace,
+                        label    = ::myEpisodesPlaceLabel,
+                        note     = MY_EPISODES_PLACE_NOTE,
+                        onSelect = viewModel::setMyEpisodesPlace
+                    )
                 }
             }
 
@@ -406,7 +404,10 @@ private fun SystemNotificationsPref() {
 
 // ── Pref composables ──────────────────────────────────────────────────────────
 
-private fun manualDownloadPlaceLabel(place: MyEpisodesPlace) = when (place) {
+internal const val MY_EPISODES_PLACE_TITLE = "Where they go in My Episodes"
+internal const val MY_EPISODES_PLACE_NOTE = "This counts for both kinds of download, and only when My Episodes is sorted by \"My order\"."
+
+private fun myEpisodesPlaceLabel(place: MyEpisodesPlace) = when (place) {
     MyEpisodesPlace.TOP    -> "Top of the list, plays next"
     MyEpisodesPlace.BOTTOM -> "Bottom of the list"
 }

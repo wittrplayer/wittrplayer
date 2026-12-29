@@ -1,5 +1,12 @@
 package com.wittrplayer.app.ui.screens.myepisodes
 
+import androidx.compose.ui.test.isSelectable
+import androidx.datastore.preferences.core.edit
+import com.wittrplayer.app.data.settings.AppSettings
+import com.wittrplayer.app.data.settings.MyEpisodesSort
+import com.wittrplayer.app.data.settings.myEpisodesSort
+import com.wittrplayer.app.service.StopWhenClosed
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -52,6 +59,7 @@ class MyEpisodesCardsTest {
         val dao = EntryPointAccessors.fromApplication(compose.activity, FeedListWidgetFactory.Dependencies::class.java).episodeDao
         dao.javaClass.getDeclaredField("__db").apply { isAccessible = true }.get(dao) as WittrPlayerDatabase
     }
+    private val settings by lazy { EntryPointAccessors.fromApplication(compose.activity.applicationContext, StopWhenClosed.Settings::class.java).dataStore }
     private var feedId = 0L
     private var ids = emptyList<Long>()
     private lateinit var folder: File
@@ -73,6 +81,7 @@ class MyEpisodesCardsTest {
             db.episodeDao().appendToMyEpisodes(id, false)
         }
         db.episodeDao().reorderMyEpisodes(ids)   // at the top, whatever an emulator has in the list already
+        settings.edit { it[AppSettings.MY_EPISODES_SORT] = MyEpisodesSort.MY_ORDER.name }
         // The app itself, without the welcome of a new installation
         compose.runOnUiThread { compose.activity.setContent { WittrPlayerTheme { AppShell(MutableStateFlow<Screen?>(null)) } } }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Card episode 1")).fetchSemanticsNodes().isNotEmpty() }
@@ -80,6 +89,7 @@ class MyEpisodesCardsTest {
 
     @After
     fun remove() = runBlocking {
+        settings.edit { it.remove(AppSettings.MY_EPISODES_SORT) }
         db.feedDao().getFeedById(feedId)?.let { db.feedDao().deleteFeed(it) }
         folder.deleteRecursively()
         Unit
@@ -172,6 +182,53 @@ class MyEpisodesCardsTest {
         // What the screen shows is what is stored
         menuOf(2, "Move to top")
         waitForOrder(2, 1, 3)
+    }
+
+    private fun choose(sort: MyEpisodesSort) {
+        screenMenu("Sort by")
+        compose.onNode(hasText(sort.title) and isSelectable()).performClick()
+        compose.waitUntil(5_000) { runBlocking { settings.data.first().myEpisodesSort } == sort }
+    }
+
+    private fun waitForShown(vararg expected: Int) {
+        runCatching { compose.waitUntil(8_000) { Thread.sleep(150); order() == expected.toList() } }
+        assertEquals(expected.toList(), order())
+    }
+
+    /** The dates of the three go up with their number. */
+    @Test
+    fun sortBy_changesTheOrder_andOnlyMyOrderCanBeChangedByHand() {
+        choose(MyEpisodesSort.NEWEST_FIRST)
+        waitForShown(3, 2, 1)
+        menuOf(2, "Remove from My Episodes")   // the menu is there, without the entries that move a card
+        compose.waitUntil(5_000) { runBlocking { db.episodeDao().getEpisodeById(ids[1])!!.isInMyEpisodes }.not() }
+        compose.onNodeWithText("Undo").performClick()
+        waitForShown(3, 2, 1)
+        compose.onAllNodes(hasContentDescription("Menu")).onFirstNode().performClick()
+        compose.onAllNodes(hasText("Reorder")).assertCountEquals(0)
+        compose.onAllNodes(hasText("Newest first")).assertCountEquals(1)   // the menu says what is chosen
+        compose.onNodeWithText("Sort by").performClick()
+        compose.onNode(hasText("Oldest first") and isSelectable()).performClick()
+        waitForShown(1, 2, 3)
+
+        choose(MyEpisodesSort.NEWEST_FIRST)
+        waitForShown(3, 2, 1)
+        choose(MyEpisodesSort.MY_ORDER)
+        waitForOrder(3, 2, 1)   // from what showed, and stored
+        menuOf(1, "Move up")
+        waitForOrder(3, 1, 2)
+    }
+
+    @Test
+    fun theMenuOfACard_movesNothing_inASortedList() {
+        choose(MyEpisodesSort.OLDEST_FIRST)
+        waitForShown(1, 2, 3)
+        val title = compose.onNodeWithText("Card episode 2").fetchSemanticsNode().boundsInRoot.top
+        val menus = compose.onAllNodesWithContentDescription("More options")
+        val tops = menus.fetchSemanticsNodes().map { it.boundsInRoot.top }
+        menus[tops.indices.filter { tops[it] > title }.minByOrNull { tops[it] }!!].performClick()
+        compose.onNodeWithText("Remove from My Episodes").assertIsDisplayed()
+        for (move in listOf("Move to top", "Move up", "Move down")) compose.onAllNodes(hasText(move)).assertCountEquals(0)
     }
 
     @Test

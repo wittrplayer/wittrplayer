@@ -24,6 +24,10 @@ import com.wittrplayer.app.ui.navigation.Screen
 import com.wittrplayer.app.ui.theme.WittrPlayerTheme
 import com.wittrplayer.app.widget.FeedListWidgetFactory
 import dagger.hilt.android.EntryPointAccessors
+import androidx.datastore.preferences.core.edit
+import com.wittrplayer.app.data.settings.AppSettings
+import com.wittrplayer.app.data.settings.MyEpisodesSort
+import com.wittrplayer.app.service.StopWhenClosed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -46,6 +50,7 @@ class SelectEpisodesTest {
         val dao = EntryPointAccessors.fromApplication(compose.activity, FeedListWidgetFactory.Dependencies::class.java).episodeDao
         dao.javaClass.getDeclaredField("__db").apply { isAccessible = true }.get(dao) as WittrPlayerDatabase
     }
+    private val settings by lazy { EntryPointAccessors.fromApplication(compose.activity.applicationContext, StopWhenClosed.Settings::class.java).dataStore }
     private var feedId = 0L
     private var ids = emptyList<Long>()
     private lateinit var folder: File
@@ -67,6 +72,7 @@ class SelectEpisodesTest {
             db.episodeDao().appendToMyEpisodes(id, false)
         }
         db.episodeDao().reorderMyEpisodes(ids)   // at the top, whatever an emulator has in the list already
+        settings.edit { it[AppSettings.MY_EPISODES_SORT] = MyEpisodesSort.MY_ORDER.name }
         db.queueSnapshotDao().deactivateAllSnapshots()
         compose.runOnUiThread { compose.activity.setContent { WittrPlayerTheme { AppShell(MutableStateFlow<Screen?>(null)) } } }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Select episode 1")).fetchSemanticsNodes().isNotEmpty() }
@@ -74,6 +80,7 @@ class SelectEpisodesTest {
 
     @After
     fun remove() = runBlocking {
+        settings.edit { it.remove(AppSettings.MY_EPISODES_SORT) }
         db.queueSnapshotDao().deactivateAllSnapshots()
         db.feedDao().getFeedById(feedId)?.let { db.feedDao().deleteFeed(it) }
         folder.deleteRecursively()

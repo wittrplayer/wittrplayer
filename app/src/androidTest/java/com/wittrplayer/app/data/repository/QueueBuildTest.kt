@@ -30,7 +30,7 @@ class QueueBuildTest {
             InstrumentationRegistry.getInstrumentation().targetContext, WittrPlayerDatabase::class.java
         ).build()
         repository = EpisodeRepositoryImpl(
-            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao()
+            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao(), myOrderOf(db)
         )
     }
 

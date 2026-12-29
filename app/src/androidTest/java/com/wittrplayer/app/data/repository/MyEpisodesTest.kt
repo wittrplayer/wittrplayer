@@ -15,6 +15,7 @@ import com.wittrplayer.app.data.local.entity.QueueSnapshotItemEntity
 import androidx.datastore.preferences.core.emptyPreferences
 import com.wittrplayer.app.data.settings.FeedSettings
 import com.wittrplayer.app.data.settings.MyEpisodesPlace
+import com.wittrplayer.app.data.settings.MyEpisodesSort
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -37,10 +38,10 @@ class MyEpisodesTest {
             InstrumentationRegistry.getInstrumentation().targetContext, WittrPlayerDatabase::class.java
         ).build()
         repository = EpisodeRepositoryImpl(
-            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao()
+            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao(), myOrderOf(db)
         )
         runBlocking {
-            PlaylistRepositoryImpl(db.smartPlaylistDao(), db.episodeDao(), db.feedDao()).seedDefaultPlaylistsIfNeeded()
+            PlaylistRepositoryImpl(db.smartPlaylistDao(), db.episodeDao(), db.feedDao(), myOrderOf(db)).seedDefaultPlaylistsIfNeeded()
             playlistId = db.smartPlaylistDao().getMyEpisodesPlaylist()!!.id
         }
     }
@@ -60,15 +61,15 @@ class MyEpisodesTest {
     }
 
     private suspend fun download(
-        id: Long, isManual: Boolean = false, place: MyEpisodesPlace? = MyEpisodesPlace.TOP, topIsAfter: Long? = null
+        id: Long, isManual: Boolean = false, place: MyEpisodesPlace = MyEpisodesPlace.TOP, topIsAfter: Long? = null, addsManual: Boolean = true
     ) {
         val feed = db.feedDao().getFeedById(db.episodeDao().getEpisodeById(id)!!.feedId)
         val addsAutomatic = FeedSettings(feed, emptyPreferences()).addsDownloadsToMyEpisodes
         db.episodeDao().claimDownload(id, isManual)
-        assertEquals(1, db.episodeDao().markDownloadComplete(id, "/$id.mp3", 10, now = id, addsAutomatic, place, topIsAfter))
+        assertEquals(1, db.episodeDao().markDownloadComplete(id, "/$id.mp3", 10, now = id, addsAutomatic, addsManual, place, topIsAfter))
     }
 
-    private suspend fun myEpisodes() = repository.getMyEpisodes().first().map { it.id }
+    private suspend fun myEpisodes() = repository.getMyEpisodes().first().episodes.map { it.id }
 
     private suspend fun queue() =
         db.queueSnapshotDao().run { getSnapshotItemsList(getActiveSnapshotOnce()!!.id).map { it.episodeId } }
@@ -126,7 +127,7 @@ class MyEpisodesTest {
         assertEquals(listOf(b, a, c), myEpisodes())
         download(a, isManual = true)   // the user already gave it a place
         assertEquals(listOf(b, a, c), myEpisodes())
-        download(d, isManual = true, place = null)
+        download(d, isManual = true, addsManual = false)
         assertEquals(listOf(b, a, c), myEpisodes())
     }
 
@@ -194,7 +195,7 @@ class MyEpisodesTest {
     fun aDeletedDownload_leavesTheList_unlessTheUserAddedTheEpisode() = runBlocking {
         val (auto, manual) = addEpisodes(2)
         repository.addToMyEpisodes(manual)
-        download(auto)
+        download(auto, place = MyEpisodesPlace.BOTTOM)
         download(manual)
         assertEquals(listOf(manual, auto), myEpisodes())
         for (id in listOf(auto, manual)) db.episodeDao().markDownloadDeleted(id)
@@ -237,6 +238,81 @@ class MyEpisodesTest {
         repository.removeFromMyEpisodes(a)
         repository.clearMyEpisodes()
         assertEquals(listOf(b, a, c), queue())
+    }
+
+    // ── Sort by ──────────────────────────────────────────────────────────────
+
+    /** The published dates of the four are 2, 4, 1 and 3, so newest first is b, d, a, c. */
+    private suspend fun addDated(): List<Long> {
+        val feedId = db.feedDao().upsertFeed(FeedEntity(url = "dated", title = "F"))
+        return db.episodeDao().insertEpisodes(listOf(2L, 4L, 1L, 3L).mapIndexed { n, date ->
+            EpisodeEntity(feedId = feedId, guid = "d$n", title = "D$n", url = "https://example.com/d$n.mp3", pubDate = date, duration = 100_000)
+        })
+    }
+
+    private fun withSettings(settings: MemorySettings) {
+        repository = EpisodeRepositoryImpl(
+            db, db.episodeDao(), db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao(), MyEpisodesList(db, settings)
+        )
+    }
+
+    @Test
+    fun withoutAChoice_theNewestIsFirst_andANewOneFallsIntoPlace() = runBlocking {
+        withSettings(MemorySettings())
+        val (a, b, c, d) = addDated()
+        for (id in listOf(a, b, c)) repository.addToMyEpisodes(id)
+        assertEquals(listOf(b, a, c), myEpisodes())
+        download(d)
+        assertEquals(listOf(b, d, a, c), myEpisodes())
+        repository.sortMyEpisodes(MyEpisodesSort.OLDEST_FIRST)
+        assertEquals(listOf(c, a, d, b), myEpisodes())
+    }
+
+    @Test
+    fun myOrder_startsFromWhatShows_andIsKept() = runBlocking {
+        withSettings(MemorySettings())
+        val (a, b, c, d) = addDated()
+        for (id in listOf(a, b, c, d)) repository.addToMyEpisodes(id)
+        repository.sortMyEpisodes(MyEpisodesSort.OLDEST_FIRST)
+        repository.sortMyEpisodes(MyEpisodesSort.MY_ORDER)
+        assertEquals(listOf(c, a, d, b), myEpisodes())
+        repository.reorderMyEpisodes(listOf(b, c, a, d))
+        assertEquals(listOf(b, c, a, d), myEpisodes())
+        assertEquals(MyEpisodesSort.MY_ORDER, repository.getMyEpisodes().first().sort)
+        repository.sortMyEpisodes(MyEpisodesSort.NEWEST_FIRST)
+        repository.sortMyEpisodes(MyEpisodesSort.MY_ORDER)
+        assertEquals("from the order at that moment, not the one of before", listOf(b, d, a, c), myEpisodes())
+    }
+
+    /** As after a drag: what was started from the list plays on in the order that shows. A shuffled one stays shuffled. */
+    @Test
+    fun whatPlays_followsTheNewOrder() = runBlocking {
+        withSettings(MemorySettings())
+        val (a, b, c, d) = addDated()
+        for (id in listOf(a, b, c, d)) repository.addToMyEpisodes(id)
+        repository.buildQueueSnapshot(playlistId, myEpisodes(), d).getOrThrow()
+        assertEquals(listOf(b, d, a, c), queue())
+        repository.sortMyEpisodes(MyEpisodesSort.OLDEST_FIRST)
+        assertEquals(listOf(c, a, d, b), queue())
+        assertEquals(d, queueCursor())
+        repository.sortMyEpisodes(MyEpisodesSort.MY_ORDER)
+        assertEquals(listOf(c, a, d, b), queue())
+
+        repository.buildQueueSnapshot(playlistId, listOf(a, c, b, d)).getOrThrow()
+        repository.sortMyEpisodes(MyEpisodesSort.NEWEST_FIRST)
+        assertEquals(listOf(a, c, b, d), queue())
+    }
+
+    @Test
+    fun byPodcast_followsANewNameOfAPodcast() = runBlocking {
+        withSettings(MemorySettings.sortedBy(MyEpisodesSort.BY_PODCAST))
+        val (a) = addEpisodes(1, FeedEntity(url = "a", title = "Alpha"))
+        val (b) = addEpisodes(1, FeedEntity(url = "b", title = "beta"))
+        for (id in listOf(b, a)) repository.addToMyEpisodes(id)
+        assertEquals(listOf(a, b), myEpisodes())
+        val feed = db.feedDao().getFeedByUrl("a")!!
+        db.feedDao().upsertFeed(feed.copy(title = "Zulu"))
+        assertEquals(listOf(b, a), myEpisodes())
     }
 
     private suspend fun entries() = db.manualPlaylistDao().getPlaylistItems(playlistId)

@@ -223,6 +223,13 @@ None open. All P1 findings of the audit are fixed, and so are the P2 findings li
 **What the user sees** (spec §0.1). Feed: every episode the podcast has. Downloads: what is on the phone and what is coming next. My Episodes: what the user
 is going to listen to, in order. Up next: what the player plays after the current episode, in the right panel.
 
+Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do not wait), with what to keep:
+
+- **My Episodes has an order of its own choosing** ("Sort by", `MyEpisodesSort`, read with `myEpisodesSort`, newest first by default). Whatever
+  shows the list or plays it asks `MyEpisodesList`, never the DAO: the DAO only knows "My order", which is what `reorderMyEpisodes` stores.
+  The sorted orders are worked out and stored nowhere, so nothing has to be moved when an episode arrives. A test that needs the stored order
+  sets `MY_ORDER` first. `sortBy` moves Up next as a drag does; an episode that arrives later does not touch it.
+
 Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
 
 - **An app with nothing to do does nothing.** Nothing asks in a loop or on a timer whether something changed: it listens, for as long as the
@@ -884,7 +891,7 @@ Fixed on 2026-12-20, with the behaviour to keep:
   `EpisodeDao.markDownloadFailed`), which "Episode details" shows; only a download the user asked for also gives a message.
   Playback errors go through `PlaybackMessages`, after which the next episode plays. A link that leads to a web page counts as
   failed. The user can download an episode that only waits to be streamed (`isQueuedForStreaming`); the app cannot.
-- **Manual downloads** join My Episodes from any feed, at the top unless a global setting says otherwise (`manualDownloadPlace`).
+- **Manual downloads** join My Episodes from any feed. Where a download goes, manual or automatic, is up to "Sort by"; in "My order" the setting `myEpisodesPlace` decides, the top unless it says otherwise.
   While My Episodes is playing, the top is the place after the current episode, in the list and in the queue
   (`FinishedDownloads.store`, `QueueSnapshotDao.playNextFrom`). Nothing else that the app does by itself changes the queue.
 - **Older episodes** (archived, so no longer in the RSS) stay in the feed's list, greyed out, and can be downloaded and

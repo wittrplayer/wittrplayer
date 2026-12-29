@@ -1912,9 +1912,26 @@ My Episodes cannot be deleted by the user. The "Delete playlist" action must be 
 Regular SmartPlaylist queue snapshots are ephemeral — regenerating the queue replaces them entirely. My Episodes has a *persistent* state: it remembers which episodes the user added and their order, even across queue rebuilds. Think of it as the "source of truth" manual list; the `QueueSnapshotEntity` is a derived execution of it.
 
 **5. Auto-population from new downloads**
-When a feed downloads the newest episodes, by its own strategy or the global one, and a download finishes, the episode is added to the end of My Episodes. The setting "Episodes the app downloads for me" (on by default), under the heading "What goes into My Episodes", turns this off, globally or for one feed (`FeedEntity.autoAddToMyEpisodes`). Regular SmartPlaylists do not receive episodes automatically.
+When a feed downloads the newest episodes, by its own strategy or the global one, and a download finishes, the episode is added to My Episodes. A podcast that downloads "From the oldest, in order" does not add its episodes. The setting "Episodes the app downloads for me" (on by default), under the heading "What goes into My Episodes", turns this off, globally or for one feed (`FeedEntity.autoAddToMyEpisodes`). Regular SmartPlaylists do not receive episodes automatically.
 
-Downloads that the user starts join My Episodes too, from any feed. The global settings "Episodes I download myself" (on by default), under the same heading, and "Place of manual downloads" (top by default) decide whether and where. While My Episodes is playing, "top" is the place right after the current episode, in the list and in the queue, so the download plays next. An episode that is already in the list keeps its place.
+Downloads that the user starts join My Episodes too, from any feed, unless the global setting "Episodes I download myself" (on by default), under the same heading, is off. An episode that is already in the list keeps its place.
+
+**The order: "Sort by"**
+
+"Sort by" in the menu of My Episodes, above "Reorder", has four choices (`MyEpisodesSort`, stored in the settings and in backups):
+
+| Choice | Order |
+|---|---|
+| Newest first (default) | By date, the newest at the top |
+| Oldest first | By date, the oldest at the top |
+| By podcast | The podcasts from A to Z, each with its newest episode first. The parts of a book in the order of its files |
+| My order | As the user put them |
+
+- In the first three a new episode falls into its place by itself, however it came into the list. "Reorder", "Move up", "Move down" and "Move to top" are not there.
+- "My order" begins with the order that was on the screen at that moment. Only this order is stored with the list (`ManualPlaylistEpisodeCrossRef.position`); the others are worked out from the episodes (`MyEpisodesList`).
+- The screen, "Play All", the playlist and a car all have the order shown.
+- Choosing another order moves the episodes in Up next as "Reorder" does: only when Up next was started from My Episodes and still has its order. An episode that joins a sorted list later does not change Up next.
+- "Where they go in My Episodes" (top by default) counts in "My order" only, for automatic and manual downloads alike, and its text says so. While My Episodes is playing, "top" is the place right after the current episode, in the list and in the queue, so the download plays next.
 
 **When an episode leaves the list by itself**
 - A finished episode leaves My Episodes, whoever added it: at 90% played, at the end, or when it is marked as played. An episode that is added again afterwards stays until it is finished again.
@@ -1928,7 +1945,7 @@ The `isInMyEpisodes: Boolean` and `addedToMyEpisodes: Long?` fields on `EpisodeE
 
 ```
 My Episodes membership = EpisodeEntity.isInMyEpisodes == true
-My Episodes order      = ManualPlaylistEpisodeCrossRef.position WHERE playlistId = MY_EPISODES_ID
+My Episodes order      = "Sort by"; for "My order" ManualPlaylistEpisodeCrossRef.position WHERE playlistId = MY_EPISODES_ID
 Queue execution        = QueueSnapshotEntity generated from My Episodes contents in order
 ```
 
@@ -1937,7 +1954,7 @@ Queue execution        = QueueSnapshotEntity generated from My Episodes contents
 | Dimension | My Episodes | Regular SmartPlaylist | Active Queue (Snapshot) |
 |---|---|---|---|
 | Populated by | Manual + optional auto-add | Rules only | Generated from either |
-| User-editable order | Yes (the menu of a card, or "Reorder") | No (order = sort rule) | Yes (drag = reorder snapshot) |
+| User-editable order | In "My order" (the menu of a card, or "Reorder") | No (order = sort rule) | Yes (drag = reorder snapshot) |
 | Persists after rebuild | Yes (it IS the source) | N/A (re-evaluated) | No (replaced on rebuild) |
 | Deletable | No | Yes | Implicitly on regeneration |
 | Can be deleted by rule changes | No | Contents change on re-eval | No (frozen snapshot) |
@@ -1945,7 +1962,7 @@ Queue execution        = QueueSnapshotEntity generated from My Episodes contents
 
 #### Queue Operations (My Episodes)
 
-- Reordering (updates `ManualPlaylistEpisodeCrossRef.position` and `QueueSnapshotItemEntity.position` in active snapshot atomically), in two ways:
+- Reordering, in "My order" only (updates `ManualPlaylistEpisodeCrossRef.position` and `QueueSnapshotItemEntity.position` in active snapshot atomically), in two ways:
   "Move up", "Move down" and "Move to top" in the menu of a card, and "Reorder" in the menu of the screen. "Reorder" shows a handle on every card
   in place of "Add to Up next" and the menu, until "Done" (a button above the list, the menu, or Back). A card has no handle otherwise
 - The queue follows a new order only when it was started from My Episodes and still has its order. A shuffled queue stays as it is.

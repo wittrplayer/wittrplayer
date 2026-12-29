@@ -19,10 +19,16 @@ import com.wittrplayer.app.data.local.entity.FormerAddressEntity
 import com.wittrplayer.app.data.local.entity.RemovedBookEntity
 import com.wittrplayer.app.data.network.FeedUrl
 
+data class FeedTitle(val id: Long, val title: String)
+
 @Dao
 interface FeedDao {
     @Query("SELECT * FROM feeds WHERE isHidden = 0 ORDER BY sortOrder ASC, title ASC")
     fun getAllFeeds(): Flow<List<FeedEntity>>
+
+    /** Hidden feeds included. */
+    @Query("SELECT id, title FROM feeds")
+    fun getTitles(): Flow<List<FeedTitle>>
 
     /** The podcasts with a "Download on Wi-Fi only" of their own: their IDs, negative where it is off. To hear when one changes. */
     @Query("SELECT CASE WHEN downloadOnlyOnWifi THEN id ELSE -id END FROM feeds WHERE downloadOnlyOnWifi IS NOT NULL ORDER BY id")

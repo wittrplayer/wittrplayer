@@ -30,7 +30,8 @@ import com.wittrplayer.app.data.settings.showsUnplayedCounts
 import com.wittrplayer.app.data.settings.MyEpisodesPlace
 import com.wittrplayer.app.data.settings.NotificationSetting
 import com.wittrplayer.app.data.settings.isOn
-import com.wittrplayer.app.data.settings.manualDownloadPlace
+import com.wittrplayer.app.data.settings.addsManualDownloads
+import com.wittrplayer.app.data.settings.myEpisodesPlace
 import com.wittrplayer.app.data.settings.miniPlayerSize
 import com.wittrplayer.app.data.settings.isMiniPlayerFloating
 import com.wittrplayer.app.data.settings.streamOnWifiOnly
@@ -71,7 +72,8 @@ data class SettingsUiState(
     val updateOnWifiOnly: Boolean  = false,
 
     // Downloads
-    val manualDownloadPlace: MyEpisodesPlace? = MyEpisodesPlace.TOP,   // null = not added to My Episodes
+    val addsManualDownloads: Boolean = true,
+    val myEpisodesPlace: MyEpisodesPlace = MyEpisodesPlace.TOP,
 
     // Interface
     val theme: String              = "system",
@@ -118,7 +120,8 @@ class SettingsViewModel @Inject constructor(
             autoUpdateEnabled    = prefs[AppSettings.AUTO_UPDATE_ENABLED] ?: true,
             updateIntervalHours  = prefs[AppSettings.UPDATE_INTERVAL_HOURS] ?: 4,
             updateOnWifiOnly     = prefs[AppSettings.UPDATE_ON_WIFI_ONLY] ?: false,
-            manualDownloadPlace       = prefs.manualDownloadPlace,
+            addsManualDownloads  = prefs.addsManualDownloads,
+            myEpisodesPlace      = prefs.myEpisodesPlace,
             theme                = prefs[AppSettings.THEME] ?: "system",
             colour               = prefs.appColour,
             miniPlayerSize       = prefs.miniPlayerSize,
@@ -180,8 +183,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setAddManualDownloads(v: Boolean)    = set { it[AppSettings.ADD_MANUAL_DOWNLOADS] = v }
-    fun setManualDownloadsPlace(v: MyEpisodesPlace) =
-        set { it[AppSettings.MANUAL_DOWNLOADS_ON_TOP] = v == MyEpisodesPlace.TOP }
+    fun setMyEpisodesPlace(v: MyEpisodesPlace) =
+        set { it[AppSettings.DOWNLOADS_ON_TOP] = v == MyEpisodesPlace.TOP }
 
     private val _cleanupPreview = MutableStateFlow<CleanupPreview?>(null)
 

@@ -70,7 +70,7 @@ class AppState(val json: JsonObject) {
     val now: Long = json.get("now").asLong
     val screen = Screen(json.getAsJsonObject("ui"))
 
-    /** My Episodes in its order, and the rows of its list (which must be the same episodes). */
+    /** My Episodes as it is stored, which is the user's own order, and the rows of its list (which must be the same episodes). [shown] is what the screen has. */
     val myEpisodes: List<Long>
     /** The episode in the player, and those that wait behind it. */
     val current: Long?
@@ -90,6 +90,12 @@ class AppState(val json: JsonObject) {
     fun feed(episode: Ep): Fd? = feedsById[episode.feedId]
 
     fun setting(key: String): String? = settings.get(key)?.asString
+
+    /** "Sort by" in My Episodes. */
+    val sort: String get() = setting("my_episodes_sort") ?: "NEWEST_FIRST"
+
+    /** My Episodes in the order that its screen should have, worked out here and not asked of the app. */
+    val shown: List<Long> get() = MyEpisodes.sorted(sort, myEpisodes.mapNotNull(byId::get)) { feed(it)?.title.orEmpty() }.map { it.id }
 
     /** The size of the file of [episode], or null when there is none. */
     fun fileSize(episode: Ep): Long? {

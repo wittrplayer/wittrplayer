@@ -13,6 +13,7 @@ import com.wittrplayer.app.data.local.dao.QueueSnapshotDao
 import com.wittrplayer.app.data.local.dao.SmartPlaylistDao
 import com.wittrplayer.app.data.local.entity.isFinished
 import com.wittrplayer.app.data.local.entity.EpisodeEntity
+import com.wittrplayer.app.data.settings.MyEpisodesSort
 import com.wittrplayer.app.data.local.entity.EpisodeSummary
 import com.wittrplayer.app.data.local.entity.EpisodeRssUpdate
 import com.wittrplayer.app.data.local.entity.PlayState
@@ -27,7 +28,8 @@ class EpisodeRepositoryImpl @Inject constructor(
     private val episodeDao: EpisodeDao,
     private val feedDao: FeedDao,
     private val smartPlaylistDao: SmartPlaylistDao,
-    private val queueSnapshotDao: QueueSnapshotDao
+    private val queueSnapshotDao: QueueSnapshotDao,
+    private val myEpisodes: MyEpisodesList
 ) : EpisodeRepository {
 
     // ── Queries ───────────────────────────────────────────────────────────────
@@ -67,8 +69,9 @@ class EpisodeRepositoryImpl @Inject constructor(
 
     // ── My Episodes ───────────────────────────────────────────────────────────
 
-    override fun getMyEpisodes(): Flow<List<EpisodeEntity>> =
-        episodeDao.getMyEpisodesOrdered()
+    override fun getMyEpisodes(): Flow<MyEpisodes> = myEpisodes.shown
+
+    override suspend fun sortMyEpisodes(sort: MyEpisodesSort) = myEpisodes.sortBy(sort)
 
     override suspend fun addToMyEpisodes(episodeId: Long) =
         episodeDao.addToMyEpisodes(episodeId, System.currentTimeMillis())

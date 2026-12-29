@@ -14,7 +14,10 @@ import com.wittrplayer.app.data.local.WittrPlayerDatabase
 import com.wittrplayer.app.data.local.entity.QueueSnapshotItemEntity
 import com.wittrplayer.app.data.settings.FeedSettings
 import com.wittrplayer.app.data.settings.MyEpisodesPlace
-import com.wittrplayer.app.data.settings.manualDownloadPlace
+import com.wittrplayer.app.data.settings.MyEpisodesSort
+import com.wittrplayer.app.data.settings.addsManualDownloads
+import com.wittrplayer.app.data.settings.myEpisodesPlace
+import com.wittrplayer.app.data.settings.myEpisodesSort
 import com.wittrplayer.app.service.PlaybackStateHolder
 import com.wittrplayer.app.service.UserNotifications
 
@@ -38,11 +41,11 @@ class FinishedDownloads @Inject constructor(
     }
 
     /**
-     * A manual download that goes to the top of My Episodes also plays next when My Episodes is playing. This is the
-     * one addition by the app that changes the queue, and only because the user asked for the episode.
+     * A download that goes to the top of My Episodes also plays next when My Episodes is playing, as the setting says. This is
+     * the one addition by the app that changes the queue. In a sorted list the sort order decides, and the queue stays as it is.
      */
     private suspend fun store(episode: EpisodeEntity, file: File, prefs: Preferences): Boolean {
-        val place = prefs.manualDownloadPlace
+        val place = if (prefs.myEpisodesSort == MyEpisodesSort.MY_ORDER) prefs.myEpisodesPlace else MyEpisodesPlace.BOTTOM
         val settings = FeedSettings(db.feedDao().getFeedById(episode.feedId), prefs)
         val myEpisodes = db.smartPlaylistDao().getMyEpisodesPlaylist()?.id
         val playing = myEpisodes?.let { db.queueSnapshotDao().currentEpisodeFrom(it) }
@@ -50,12 +53,12 @@ class FinishedDownloads @Inject constructor(
         val wasListed = episodeDao.getEpisodeById(episode.id)?.isInMyEpisodes == true
         val changed = episodeDao.markDownloadComplete(
             episode.id, file.absolutePath, file.length(), System.currentTimeMillis(),
-            settings.addsDownloadsToMyEpisodes, place, topIsAfter = playing
+            settings.addsDownloadsToMyEpisodes, prefs.addsManualDownloads, place, topIsAfter = playing
         )
         if (changed == 0) return false
 
         val stored = episodeDao.getEpisodeById(episode.id) ?: return true
-        if (playing != null && place == MyEpisodesPlace.TOP && stored.isManualDownload && stored.isInMyEpisodes && !wasListed) {
+        if (playing != null && place == MyEpisodesPlace.TOP && stored.isInMyEpisodes && !wasListed) {
             db.queueSnapshotDao().playNextFrom(myEpisodes, QueueSnapshotItemEntity(
                 snapshotId = 0L, position = 0,   // both set when it is added
                 episodeId = stored.id,

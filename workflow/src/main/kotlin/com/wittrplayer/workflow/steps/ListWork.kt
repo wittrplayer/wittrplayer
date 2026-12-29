@@ -6,6 +6,7 @@ import com.wittrplayer.workflow.Fd
 import com.wittrplayer.workflow.Node
 import com.wittrplayer.workflow.RigProblem
 import com.wittrplayer.workflow.Run
+import com.wittrplayer.workflow.Rules
 import com.wittrplayer.workflow.Screen
 import com.wittrplayer.workflow.Step
 import com.wittrplayer.workflow.Steps.answerMobileData
@@ -182,12 +183,34 @@ object ListWork {
         if (state.current == null) fail("Playing", "The playlist \"$name\" was played, and nothing is in the player")
     }
 
-    /** "Move to top" of an episode's menu, or a handle that is dragged. */
+    private fun Run.sortMyEpisodes(order: String) {
+        tap("Menu")
+        tap("Sort by*")
+        tap(order)
+        Thread.sleep(if (isSlow) 2500 else 1200)
+        val expected = mapOf("Newest first" to "NEWEST_FIRST", "Oldest first" to "OLDEST_FIRST", "By podcast" to "BY_PODCAST", "My order" to "MY_ORDER").getValue(order)
+        val state = state()
+        if (state.sort != expected) fail("Settings", "My Episodes was sorted by \"$order\", and the app has ${state.sort}")
+        Rules.orderOnScreen(this, state)
+    }
+
+    /** "Move to top" of an episode's menu, or a handle that is dragged. In "My order", the only one that can be changed by hand. */
     fun reorderMyEpisodes(pick: Int, how: String) = Step("Reorder My Episodes: \"$how\"") {
         goHome()
-        val state = state()
-        if (state.myEpisodes.size < 3) { note("My Episodes has fewer than three episodes"); return@Step }
+        if (state().myEpisodes.size < 3) { note("My Episodes has fewer than three episodes"); return@Step }
         journal.changedMyEpisodes = true
+        // First one of the sorted views, where the list cannot be moved by hand, and then "My order", which begins with what that shows
+        sortMyEpisodes(listOf("Newest first", "Oldest first", "By podcast")[pick % 3])
+        val shown = state().shown
+        tap("Menu")
+        if (!has("Sort by*", 3)) fail("Lists", "The menu of My Episodes has no \"Sort by\"")
+        if (has("Reorder")) fail("Lists", "\"Reorder\" is in the menu of a sorted view")
+        device.back()
+        Thread.sleep(700)
+        sortMyEpisodes("My order")
+        val state = state()
+        val stayed = shown.filter { it in state.myEpisodes }
+        if (state.myEpisodes.filter { it in stayed } != stayed) fail("Lists", "\"My order\" did not begin with the order that was on the screen")
         if (how == "Drag") {
             tap("Menu")
             tap("Reorder")

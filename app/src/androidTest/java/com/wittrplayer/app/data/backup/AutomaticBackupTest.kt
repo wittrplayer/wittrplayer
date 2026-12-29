@@ -20,6 +20,7 @@ import com.wittrplayer.app.data.local.entity.FeedEntity
 import com.wittrplayer.app.data.local.entity.isFinished
 import com.wittrplayer.app.data.local.insertRow
 import com.wittrplayer.app.data.repository.DownloadTestBed
+import com.wittrplayer.app.data.repository.myOrderOf
 import com.wittrplayer.app.data.repository.PlaylistRepositoryImpl
 import com.wittrplayer.app.data.settings.AppSettings
 import org.junit.After
@@ -59,7 +60,7 @@ class AutomaticBackupTest {
     }
     private val backups = BackupManager(
         context, bed.db, bed.settings, bed.runner, DownloadedFiles(context, bed.db),
-        PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, bed.db.feedDao()),
+        PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, bed.db.feedDao(), myOrderOf(bed.db)),
         object : RestoreAppState {
             override suspend fun pause() = Unit
             override suspend fun resume() = Unit

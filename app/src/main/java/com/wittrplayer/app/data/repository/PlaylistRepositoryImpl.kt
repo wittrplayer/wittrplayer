@@ -23,7 +23,8 @@ import kotlin.random.Random
 class PlaylistRepositoryImpl @Inject constructor(
     private val smartPlaylistDao: SmartPlaylistDao,
     private val episodeDao: EpisodeDao,
-    private val feedDao: FeedDao
+    private val feedDao: FeedDao,
+    private val myEpisodes: MyEpisodesList
 ) : PlaylistRepository {
 
     private val gson = Gson()
@@ -67,10 +68,10 @@ class PlaylistRepositoryImpl @Inject constructor(
      *
      * SEQUENTIAL_BLOCKS mode: each block contributes N episodes from a source in a given order.
      * FILTER_RULES mode: all rules are applied as predicates against the full episode pool.
-     * My Episodes is the user's own list, in its own order, and is never evaluated from rules (§7.5).
+     * My Episodes is the user's own list, in the order of its "Sort by" ([MyEpisodesList]), and is never evaluated from rules (§7.5).
      */
     override fun evaluateSmartPlaylist(playlist: SmartPlaylistEntity): Flow<List<EpisodeSummary>> {
-        if (playlist.isDefault) return episodeDao.getMyEpisodesSummaries().distinctUntilChanged()
+        if (playlist.isDefault) return myEpisodes.summaries.distinctUntilChanged()
         val seed = Random.nextLong()   // a random block keeps its order when the episodes change
         // Room asks again at every write to a table: every few seconds while something plays, and all through a feed
         // update. Only what changed something that a playlist can see is worked out again.

@@ -20,13 +20,13 @@ object SettingsBackup {
     )
     val FLOATS = listOf(AppSettings.GLOBAL_PLAYBACK_SPEED)
     val STRINGS = listOf(
-        AppSettings.THEME, AppSettings.COLOUR, AppSettings.MINI_PLAYER_SIZE, AppSettings.MY_EPISODES_ARTWORK, AppSettings.TINKETY_TONK, AppSettings.GLOBAL_DOWNLOAD_STRATEGY, AppSettings.NEXT_EPISODE
+        AppSettings.THEME, AppSettings.COLOUR, AppSettings.MINI_PLAYER_SIZE, AppSettings.MY_EPISODES_ARTWORK, AppSettings.MY_EPISODES_SORT, AppSettings.TINKETY_TONK, AppSettings.GLOBAL_DOWNLOAD_STRATEGY, AppSettings.NEXT_EPISODE
     )
     val BOOLEANS = listOf(
         AppSettings.SKIP_SILENCE, AppSettings.PAUSE_ON_HEADPHONE_UNPLUG, AppSettings.CONTINUOUS_PLAYBACK, AppSettings.STOP_WHEN_CLOSED,
         AppSettings.AUTOPLAY_NEWER_NEXT, AppSettings.STREAM_ON_WIFI_ONLY, AppSettings.AUTO_UPDATE_ENABLED,
         AppSettings.UPDATE_ON_WIFI_ONLY, AppSettings.DOWNLOAD_ON_WIFI_ONLY, AppSettings.AUTO_DELETE_PLAYED,
-        AppSettings.ADD_AUTO_DOWNLOADS, AppSettings.ADD_MANUAL_DOWNLOADS, AppSettings.MANUAL_DOWNLOADS_ON_TOP, AppSettings.AUTO_BACKUP_ENABLED,
+        AppSettings.ADD_AUTO_DOWNLOADS, AppSettings.ADD_MANUAL_DOWNLOADS, AppSettings.DOWNLOADS_ON_TOP, AppSettings.AUTO_BACKUP_ENABLED,
         AppSettings.REMEMBER_CLOSED_CATEGORIES, AppSettings.SHOW_UNPLAYED_COUNTS, AppSettings.FLOATING_MINI_PLAYER
     ) + NotificationSetting.entries.map { it.key }
 

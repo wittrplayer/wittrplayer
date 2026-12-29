@@ -64,9 +64,9 @@ object AppSettings {
     val GLOBAL_DELETE_OLDER_THAN_DAYS = intPreferencesKey("global_delete_older_than_days") // default 99999 = never
     val AUTO_DELETE_PLAYED      = booleanPreferencesKey("auto_delete_played")
     val ADD_AUTO_DOWNLOADS      = booleanPreferencesKey("add_automatic_downloads_to_my_episodes") // default true
-    // Where a manual download goes in My Episodes. Read them with manualDownloadPlace.
-    val ADD_MANUAL_DOWNLOADS    = booleanPreferencesKey("add_manual_downloads_to_my_episodes") // default true
-    val MANUAL_DOWNLOADS_ON_TOP = booleanPreferencesKey("manual_downloads_on_top")             // default true
+    val ADD_MANUAL_DOWNLOADS    = booleanPreferencesKey("add_manual_downloads_to_my_episodes") // read it with addsManualDownloads
+    // Every download. The name is from when it was about manual ones only. Read it with myEpisodesPlace.
+    val DOWNLOADS_ON_TOP        = booleanPreferencesKey("manual_downloads_on_top")             // default true
 
     // ── Interface ─────────────────────────────────────────────────────────────
     val THEME                   = stringPreferencesKey("theme")              // "system" | "light" | "dark"
@@ -74,6 +74,7 @@ object AppSettings {
     val FLOATING_MINI_PLAYER    = booleanPreferencesKey("floating_mini_player") // default false: read it with isMiniPlayerFloating
     val COLOUR                  = stringPreferencesKey("colour")             // read it with appColour
     val MY_EPISODES_ARTWORK     = stringPreferencesKey("my_episodes_artwork") // read it with myEpisodesArtwork
+    val MY_EPISODES_SORT        = stringPreferencesKey("my_episodes_sort")   // read it with myEpisodesSort
     val REMEMBER_CLOSED_CATEGORIES = booleanPreferencesKey("remember_closed_categories") // default true: read it with remembersClosedCategories
     // The categories that are closed in the lists of podcasts, by ID, "-1" for Uncategorized. About this phone, so never in a backup
     val CLOSED_CATEGORIES       = stringSetPreferencesKey("closed_categories")
@@ -213,13 +214,24 @@ val Preferences.showsUnplayedCounts: Boolean get() = this[AppSettings.SHOW_UNPLA
 /** A place in My Episodes. */
 enum class MyEpisodesPlace { TOP, BOTTOM }
 
-/** Where a finished manual download goes in My Episodes (§7.5), or null when it is not added. */
-val Preferences.manualDownloadPlace: MyEpisodesPlace?
-    get() = when {
-        this[AppSettings.ADD_MANUAL_DOWNLOADS] == false    -> null
-        this[AppSettings.MANUAL_DOWNLOADS_ON_TOP] == false -> MyEpisodesPlace.BOTTOM
-        else                                               -> MyEpisodesPlace.TOP
-    }
+/** Where a finished download goes in My Episodes (§7.5), automatic or manual. It decides only while the list is in "My order". */
+val Preferences.myEpisodesPlace: MyEpisodesPlace
+    get() = if (this[AppSettings.DOWNLOADS_ON_TOP] == false) MyEpisodesPlace.BOTTOM else MyEpisodesPlace.TOP
+
+/** "Episodes I download myself": they join My Episodes unless the user switched it off. */
+val Preferences.addsManualDownloads: Boolean get() = this[AppSettings.ADD_MANUAL_DOWNLOADS] ?: true
+
+/** "Sort by" in the menu of My Episodes. Stored by name, so never rename one. */
+enum class MyEpisodesSort(val title: String) {
+    NEWEST_FIRST("Newest first"), OLDEST_FIRST("Oldest first"), BY_PODCAST("By podcast"),
+
+    /** The only one in which the user moves episodes. */
+    MY_ORDER("My order")
+}
+
+/** Newest first until the user chooses, also in an installation from before there was a choice. */
+val Preferences.myEpisodesSort: MyEpisodesSort
+    get() = MyEpisodesSort.entries.firstOrNull { it.name == this[AppSettings.MY_EPISODES_SORT] } ?: MyEpisodesSort.NEWEST_FIRST
 
 /** The "Stream on Wi-Fi only" setting. Read it here, never from the key, so the default is the same everywhere. */
 val Preferences.streamOnWifiOnly: Boolean

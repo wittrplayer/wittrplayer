@@ -23,7 +23,7 @@ import org.junit.Test
 class RemovedPodcastPlaylistTest {
 
     private val bed = DownloadTestBed()
-    private val playlists = PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, bed.db.feedDao())
+    private val playlists = PlaylistRepositoryImpl(bed.db.smartPlaylistDao(), bed.episodes, bed.db.feedDao(), myOrderOf(bed.db))
 
     @After
     fun close() = bed.close()

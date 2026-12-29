@@ -167,6 +167,9 @@ Checked after every step, on the state at rest:
 4. **Files.** Nothing shows as downloaded that is not complete on disk, and no file is left behind without an episode.
 5. **Lists.** My Episodes and Up next never lose or duplicate an entry without a user action. Known and allowed: a finished episode
    leaves My Episodes, and so does an automatic download whose file is deleted.
+   With "Episodes the app downloads for me" on, every automatic download is in My Episodes, in the place that "Sort by" says: the rig sorts the
+   list itself and compares it with the cards on the screen, and in "My order" with the end that "Where they go in My Episodes" names. The one
+   exception is in the specification (§7.5): a podcast followed "From the oldest, in order" does not add its downloads.
 6. **Alive.** No crash, no freeze, and no download that stays stuck for good.
 7. **Mobile data.** Nothing is downloaded over mobile data when the settings say Wi-Fi only, and nothing streams over it without the
    user's yes.
