@@ -11,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.wittrplayer.app.ui.frame.LocalMessages
+import com.wittrplayer.app.ui.frame.Messages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import androidx.activity.SystemBarStyle
@@ -455,8 +455,7 @@ fun AppShell(
                         else                -> buttons + card
                     }
                 ).safeArea(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)   // in landscape the buttons of Android can be at the side
-                    .verticalScroll(rememberScrollState())   // for a long message where the keyboard leaves little room
-            ) { SnackbarHost(snackbarHostState) }
+            ) { Messages(snackbarHostState) }
         }
     ) {
         var areaHeight by remember { mutableIntStateOf(0) }

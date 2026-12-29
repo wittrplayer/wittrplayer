@@ -251,6 +251,8 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
 - **While the user types** the mini player and the card about an import are away (`rememberIsTyping`): they would be behind the keyboard, and the
   screen needs the room. Where the keyboard leaves less than 150 dp, on a small phone on its side, the title bar is away too. A long message scrolls
   there, the import card takes at most half of the room, and a dialog scrolls to the whole text field again each time the keyboard changes its height.
+- **What stands over a screen takes touches only where it shows something.** A scroll container takes every touch in its whole area, the padding inside it
+  too: a button right beside a message did nothing. So `Messages` scrolls inside the message, not around it.
 - **No dialog opens the keyboard by itself.** Android 8 gave the cursor to the first text field of a window, and the keyboard then hid the choices above
   it ("End of episode" in the sleep timer, on a small phone). The window of `AppDialog` takes it instead.
 - **`SafeAreaTest` walks through everything**: each screen, both panels, the player, and every menu and dialog that a tap opens, with the
