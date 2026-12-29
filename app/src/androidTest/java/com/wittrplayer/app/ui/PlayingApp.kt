@@ -35,6 +35,7 @@ import com.wittrplayer.app.service.NewQueue
 import com.wittrplayer.app.service.PlaybackService
 import com.wittrplayer.app.service.PlaybackStateHolder
 import com.wittrplayer.app.service.StopWhenClosed
+import com.wittrplayer.app.ui.components.UndoMessages
 import com.wittrplayer.app.ui.navigation.Screen
 import com.wittrplayer.app.ui.theme.WittrPlayerTheme
 import com.wittrplayer.app.widget.FeedListWidgetFactory
@@ -125,6 +126,7 @@ abstract class PlayingApp {
         compose.activity.startService(PlaybackService.intent(compose.activity, PlaybackService.ACTION_STOP_PLAYBACK))
         repeat(100) { if (PlaybackStateHolder.currentlyPlayingEpisodeId in ids) Thread.sleep(100) }
         settings.edit { it.remove(AppSettings.FLOATING_MINI_PLAYER); it.remove(AppSettings.MINI_PLAYER_SIZE); it.remove(AppSettings.MY_EPISODES_SORT) }
+        UndoMessages.removal.value = null   // the offer outlives the activity, and would stand over the next test
         db.queueSnapshotDao().deactivateAllSnapshots()
         db.feedDao().getFeedById(feedId)?.let { db.feedDao().deleteFeed(it) }
         folder.deleteRecursively()
