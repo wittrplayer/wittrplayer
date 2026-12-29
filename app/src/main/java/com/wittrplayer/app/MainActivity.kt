@@ -63,6 +63,11 @@ import com.wittrplayer.app.ui.frame.PodcastsPanel
 import com.wittrplayer.app.ui.frame.rememberPanelState
 import com.wittrplayer.app.ui.screens.feedlist.FeedListUiState
 import com.wittrplayer.app.ui.screens.feedlist.FeedListViewModel
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import com.wittrplayer.app.service.DownloadCheck
 import com.wittrplayer.app.ui.screens.player.UpNextPanel
 import com.wittrplayer.app.ui.screens.player.UpNextViewModel
 import com.wittrplayer.app.data.settings.appColour
@@ -151,6 +156,7 @@ class MainActivity : ComponentActivity() {
         intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> null
         intent.action == Intent.ACTION_VIEW -> intent.dataString
         intent.action == Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT) ?: ""
+    @Inject lateinit var downloadCheck: DownloadCheck
         else -> null
     }
 
@@ -205,14 +211,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    private var checking: Job? = null
+
     }
 
     // The dialog in AppShell asks about a blocked stream while the app is visible, a notification otherwise
     private val isStorageFull get() = (application as WittrPlayerApp).isStorageFull
+        checking = lifecycleScope.launch(Dispatchers.Default) { logErrors("WP.Download", "Looking at the waiting downloads") { downloadCheck.whileOpen() } }
 
     override fun onStart() {
         super.onStart()
         if (isStorageFull) return
+        checking?.cancel()
         notificationManager.cancelStreamBlocked()
     }
 

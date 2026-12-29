@@ -52,6 +52,16 @@ class FeedSettings(feed: FeedEntity?, prefs: Preferences) {
     /** Only the strategy that downloads the newest episodes adds them to My Episodes (§7.5). */
     val addsDownloadsToMyEpisodes: Boolean get() = addAutoDownloads && downloadStrategy == DownloadStrategy.DOWNLOAD_NEWEST
 
+    /**
+     * Whether a change from [before] to these settings starts or stops downloads now. A limit that became lower does not: it would
+     * only delete, and that waits for the next feed update or finished download.
+     */
+    fun changesDownloadsNow(before: FeedSettings): Boolean {
+        val now = System.currentTimeMillis()
+        return downloadStrategy != before.downloadStrategy || downloadCount != before.downloadCount || downloadOnWifiOnly != before.downloadOnWifiOnly ||
+            (keepLimit ?: Int.MAX_VALUE) > (before.keepLimit ?: Int.MAX_VALUE) || (ageCutoffMs(now) ?: 0L) < (before.ageCutoffMs(now) ?: 0L)
+    }
+
     companion object {
         const val NEVER = 99999
     }

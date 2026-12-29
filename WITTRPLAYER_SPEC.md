@@ -2300,6 +2300,11 @@ Two separate global settings, each with its key, default and accessor defined on
 
 - "Wi-Fi only" means an unmetered connection for both. Mobile data and Wi-Fi marked as metered are blocked.
   A running download that may not use mobile data pauses as soon as the phone leaves Wi-Fi.
+- **A change of a download setting counts at once**, general or of one podcast. Turning "Download on Wi-Fi only" off starts what waits for
+  Wi-Fi. Another way or number of downloads starts what is wanted now, and stops what the app no longer downloads by itself. A lower
+  "Downloads to keep per podcast" or "Delete episodes older than" waits for the next update, so that a mistake can be corrected first.
+- **Waiting downloads are looked at at once** when the user opens the app or Downloads, taps a waiting download, asks for one or changes a
+  download setting. Otherwise Android decides when the app may look, at the latest after 15 minutes.
 - **Nothing the user starts fails silently.** A blocked download or stream asks first, with a button that opens
   Settings. When the app is not on screen, a blocked stream (for example the next episode in the queue) posts a
   notification with the same choices. After a manual refresh, a message says that new episodes will download on

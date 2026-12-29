@@ -203,6 +203,15 @@ class DownloadRunner @Inject constructor(
     /** Something changed that may start or stop a download. */
     fun wake() { wake.trySend(Unit) }
 
+    /**
+     * The user looks at the app, so a network on which Android finds no internet gets one more try, see [Conditions.stageOf]. When it
+     * really has none, the downloads wait again after that.
+     */
+    fun tryAgain() {
+        triedOffline.clear()
+        wake()
+    }
+
     /** True while data of this episode is being fetched, or is about to be. */
     fun isRunning(episodeId: Long): Boolean = episodeId in running
 

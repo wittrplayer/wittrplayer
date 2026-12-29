@@ -44,6 +44,7 @@ import com.wittrplayer.app.data.settings.FeedSettings
 import com.wittrplayer.app.data.settings.downloadOnWifiOnly
 import com.wittrplayer.app.service.AppLog
 import com.wittrplayer.app.service.DownloadErrors
+import com.wittrplayer.app.service.DownloadCheck
 import com.wittrplayer.app.service.DownloadKeeper
 import com.wittrplayer.app.service.FailureReasons
 import com.wittrplayer.app.service.MobileDataPrompts
@@ -71,7 +72,8 @@ class DownloadRepositoryImpl @Inject constructor(
     private val runner: DownloadRunner,
     private val systemDownloads: SystemDownloads,
     private val keeper: DownloadKeeper,
-    private val queueSnapshotDao: QueueSnapshotDao
+    private val queueSnapshotDao: QueueSnapshotDao,
+    private val check: DownloadCheck
 ) : DownloadRepository {
 
     // Per-feed mutex — prevents concurrent autoDownloadNewEpisodes calls for the same feed
@@ -249,6 +251,31 @@ class DownloadRepositoryImpl @Inject constructor(
     override suspend fun enqueueDownload(episodeId: Long, mobileAllowed: Boolean): Unit = withContext(Dispatchers.IO) {
         enqueue(episodeId, mobileAllowed, isManual = true)
         lineChanged()
+        check.ask()
+    }
+
+    override fun checkNow() = check.ask()
+
+    override suspend fun settingsChanged(feedId: Long?): Unit = withContext(Dispatchers.IO) {
+        lineChanged()   // what waits already does not wait for the rest of this
+        check.ask()
+        val feeds = if (feedId == null) feedDao.getAllFeedsList() else listOfNotNull(feedDao.getFeedById(feedId))
+        for (feed in feeds) {
+            if (feed.isVirtualFeed || feed.lastUpdated == 0L) continue   // the first update starts the downloads
+            when (settingsOf(feed).downloadStrategy) {
+                // Nothing downloads by itself there, so what is on its way stops as well
+                DownloadStrategy.MANUAL, DownloadStrategy.STREAM_NEWEST -> cancelFeedDownloads(feed.id)
+                // What was to be streamed keeps no place from what is to be downloaded now
+                else -> episodeDao.getStreamQueuedForFeed(feed.id).forEach {
+                    episodeDao.changeDownloadState(it.id, DownloadStateEnum.QUEUED, DownloadStateEnum.NOT_DOWNLOADED)
+                }
+            }
+            logErrors(TAG, "Applying the settings of feed ${feed.id}") {
+                autoDownload(feed.id, isManualRefresh = false, mobileAllowed = false, isAfterDownload = true, cleansUp = false)
+            }
+        }
+        lineChanged()
+        check.ask()
     }
 
     override suspend fun cancelDownload(episodeId: Long): Unit = withContext(Dispatchers.IO + NonCancellable) {
@@ -398,7 +425,10 @@ class DownloadRepositoryImpl @Inject constructor(
         lineChanged()
     }
 
-    private suspend fun autoDownload(feedId: Long, isManualRefresh: Boolean, mobileAllowed: Boolean, isAfterDownload: Boolean) {
+    /** @param cleansUp false after a change of a setting, which must not delete anything yet */
+    private suspend fun autoDownload(
+        feedId: Long, isManualRefresh: Boolean, mobileAllowed: Boolean, isAfterDownload: Boolean, cleansUp: Boolean = true
+    ) {
         feedDownloadLocks.getOrPut(feedId) { Mutex() }.withLock {
         val feed = feedDao.getFeedById(feedId) ?: run {
             AppLog.w(TAG, "autoDownload feed=$feedId — feed not found, skipping")
@@ -446,7 +476,7 @@ class DownloadRepositoryImpl @Inject constructor(
         AppLog.d(TAG, "autoDownload feed=$feedId '${feed.title}' strategy=$effectiveStrategy manual=$isManualRefresh " +
             "keepCount=$keepCount downloadCount=$downloadCount downloadLimit=$downloadLimit inFlight=$inFlightCheck slots=$slots")
         // Steps A and B — age and keep-limit cleanup, always before new downloads (rule #8)
-        cleanUpFeed(feed)
+        if (cleansUp) cleanUpFeed(feed)
 
         var waitsForWifi = false
         when (effectiveStrategy) {

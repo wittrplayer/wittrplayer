@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.wittrplayer.app.data.local.entity.CategoryEntity
-import com.wittrplayer.app.data.local.entity.DownloadStrategy
 import com.wittrplayer.app.data.local.entity.EpisodeEntity
 import com.wittrplayer.app.data.local.entity.EpisodeFilter
 import com.wittrplayer.app.data.local.entity.EpisodeSortOrder
@@ -215,23 +214,17 @@ class FeedDetailViewModel @Inject constructor(
     }
 
     /** Persist changes to feed properties (title, category, settings, etc.).
-     *  A lower "Downloads to keep per podcast" is only stored here. The next feed update applies it, so a mistaken
-     *  choice can still be corrected before anything is deleted. */
+     *  What is about downloads takes effect at once, except a lower limit: the next feed update applies that, so a mistaken
+     *  choice can still be corrected before anything is deleted ([FeedSettings.changesDownloadsNow]). */
     fun updateFeedProperties(feed: FeedEntity) {
         keep {   // a setting of the podcast is stored also when its screen closes at once
             val existing = feedRepository.getFeedById(feedId)
-            // If switching TO MANUAL — cancel all in-flight downloads for this feed.
-            // MANUAL = the user owns all download decisions; no automated activity should continue.
-            val prefs = dataStore.data.first()
-            fun isManual(feed: FeedEntity) = FeedSettings(feed, prefs).downloadStrategy == DownloadStrategy.MANUAL
-            if (existing != null && !isManual(existing) && isManual(feed)) {
-                withContext(Dispatchers.IO) {
-                    downloadRepository.cancelFeedDownloads(feed.id)
-                }
-            }
             feedRepository.updateFeedProperties(feed).onFailure { e ->
                 _problem.value = if (e is DuplicateFeedException) "You already follow \"${e.feedTitle}\" with this address."
                                  else "The change could not be saved."
+            }.onSuccess {
+                val prefs = dataStore.data.first()
+                if (existing != null && FeedSettings(feed, prefs).changesDownloadsNow(FeedSettings(existing, prefs))) downloadRepository.settingsChanged(feed.id)
             }
         }
     }

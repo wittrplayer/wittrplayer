@@ -46,7 +46,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import com.wittrplayer.app.data.local.entity.DownloadStrategy
-import com.wittrplayer.app.data.repository.FeedRepository
 import com.wittrplayer.app.data.settings.FeedSettings
 import javax.inject.Inject
 
@@ -98,8 +97,7 @@ class SettingsViewModel @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val feedUpdateScheduler: FeedUpdateScheduler,
     private val downloadRepository: DownloadRepository,
-    private val backups: BackupManager,
-    private val feedRepository: FeedRepository
+    private val backups: BackupManager
 ) : ViewModel() {
 
     /** The backup that the user asked for here. */
@@ -158,29 +156,19 @@ class SettingsViewModel @Inject constructor(
     fun setUpdateIntervalHours(v: Int)        = setAndReschedule { it[AppSettings.UPDATE_INTERVAL_HOURS] = v }
     fun setUpdateOnWifiOnly(v: Boolean)       = setAndReschedule { it[AppSettings.UPDATE_ON_WIFI_ONLY] = v }
 
-    fun setDownloadOnWifiOnly(v: Boolean)    = set { it[AppSettings.DOWNLOAD_ON_WIFI_ONLY] = v }
-    fun setGlobalDownloadCount(v: Int)       = set { it[AppSettings.GLOBAL_DOWNLOAD_COUNT] = v }
-    // The cleanup settings only store the value. The next feed update applies it, so a mistaken choice can
-    // still be corrected before anything is deleted.
-    fun setGlobalMaxKeep(v: Int)             = set { it[AppSettings.GLOBAL_MAX_KEEP] = v }
-    fun setGlobalDeleteOlderThanDays(v: Int) = set { it[AppSettings.GLOBAL_DELETE_OLDER_THAN_DAYS] = v }
+    fun setDownloadOnWifiOnly(v: Boolean)    = setForDownloads { it[AppSettings.DOWNLOAD_ON_WIFI_ONLY] = v }
+    fun setGlobalDownloadCount(v: Int)       = setForDownloads { it[AppSettings.GLOBAL_DOWNLOAD_COUNT] = v }
+    // A lower limit is only stored. The next feed update applies it, so a mistaken choice can still be corrected before anything
+    // is deleted. A higher one lets more downloads in, at once
+    fun setGlobalMaxKeep(v: Int)             = setForDownloads { it[AppSettings.GLOBAL_MAX_KEEP] = v }
+    fun setGlobalDeleteOlderThanDays(v: Int) = setForDownloads { it[AppSettings.GLOBAL_DELETE_OLDER_THAN_DAYS] = v }
     fun setAutoDeletePlayed(v: Boolean)      = set { it[AppSettings.AUTO_DELETE_PLAYED] = v }
 
     fun setSkipIntroSeconds(v: Int)          = set { it[AppSettings.GLOBAL_SKIP_INTRO] = v }
     fun setSkipOutroSeconds(v: Int)          = set { it[AppSettings.GLOBAL_SKIP_OUTRO] = v }
     fun setAddAutoDownloads(v: Boolean)      = set { it[AppSettings.ADD_AUTO_DOWNLOADS] = v }
 
-    /** Manual means that nothing downloads by itself, so what is on its way for the feeds that follow this stops as well. */
-    fun setDownloadStrategy(v: DownloadStrategy) {
-        viewModelScope.launch {
-            withContext(NonCancellable) {   // the setting and what follows from it, also when the screen closes
-                dataStore.edit { it[AppSettings.GLOBAL_DOWNLOAD_STRATEGY] = v.name }
-                if (v == DownloadStrategy.MANUAL) feedRepository.getAllFeeds().first()
-                    .filter { it.downloadStrategy == DownloadStrategy.GLOBAL }
-                    .forEach { downloadRepository.cancelFeedDownloads(it.id) }
-            }
-        }
-    }
+    fun setDownloadStrategy(v: DownloadStrategy) = setForDownloads { it[AppSettings.GLOBAL_DOWNLOAD_STRATEGY] = v.name }
 
     fun setAddManualDownloads(v: Boolean)    = set { it[AppSettings.ADD_MANUAL_DOWNLOADS] = v }
     fun setMyEpisodesPlace(v: MyEpisodesPlace) =
@@ -244,6 +232,15 @@ class SettingsViewModel @Inject constructor(
         keep {
             dataStore.edit(block)
             feedUpdateScheduler.applySettings()
+        }
+    }
+
+    /** Stores the setting, and it takes effect at once, also when the user leaves Settings. */
+    private fun setForDownloads(block: (MutablePreferences) -> Unit) {
+        keep {
+            val before = FeedSettings(null, dataStore.data.first())
+            dataStore.edit(block)
+            if (FeedSettings(null, dataStore.data.first()).changesDownloadsNow(before)) downloadRepository.settingsChanged()
         }
     }
 

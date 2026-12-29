@@ -29,6 +29,9 @@ private const val TAG = "WP.DownloadJobs"
 interface DownloadKeeper {
     /** Call it whenever downloads were added, removed or changed. */
     suspend fun update()
+
+    /** Work of Android runs the downloads at this moment. */
+    val isRunning: Boolean
 }
 
 /**
@@ -67,6 +70,8 @@ class DownloadJobs @Inject constructor(
 
     /** What runs in this process now. Scheduling the same job again would stop it. */
     val active: MutableSet<Any> = Collections.synchronizedSet(mutableSetOf())
+
+    override val isRunning: Boolean get() = active.isNotEmpty()
 
     /** When a job that waits may start, as far as this process knows. */
     private val startsAt = mutableMapOf<Kind, Long>()

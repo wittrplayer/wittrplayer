@@ -80,6 +80,16 @@ interface DownloadRepository {
      */
     suspend fun checkMobileDownloadBlocked(feedId: Long): Boolean
 
+    /** The user looks at the downloads, or taps one: whatever can go on does so now, see DownloadCheck. */
+    fun checkNow()
+
+    /**
+     * A setting about downloads was changed, for [feedId] or for all podcasts: what waited for it goes on, what is wanted now starts, and
+     * what is no longer wanted stops. Nothing is deleted: a lower limit waits for the next feed update or finished download, so that
+     * a mistaken choice can be corrected.
+     */
+    suspend fun settingsChanged(feedId: Long? = null)
+
     /** Counts what [runGlobalRetentionCleanup] would delete now, without deleting anything. */
     suspend fun previewGlobalRetentionCleanup(): CleanupPreview
 

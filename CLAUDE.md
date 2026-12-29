@@ -234,6 +234,14 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
   next episode (`isMovingOn`), so every button, in the app, the notification, a headset, a car or the widget, is a pause button then.
   What was on its way is loaded and waits, and Play goes on with it (`letItGoOn`). Whatever looks for the next episode runs inside `findNext`.
   `PauseDeviceTest` has every moment and every way to pause; `PlaybackMoments` makes such a moment last.
+- **A setting about downloads counts at once** (`DownloadRepository.settingsChanged`), general or of one podcast: what waited for it goes on, what is
+  wanted now starts, and what is no longer wanted stops. A lower limit is the exception, on purpose (P1-1): it only deletes, so it waits for the
+  next feed update or finished download. `FeedSettings.changesDownloadsNow` tells the two apart. A new setting about downloads belongs in it, and is
+  stored with `setForDownloads`.
+- **Waiting downloads are looked at when the user is** (`DownloadCheck`): on opening the app or Downloads, on tapping a download that waits, on
+  "Download" and on a change of a setting. While the app is on the screen it downloads by itself, without a job of Android, because Android can
+  think otherwise about the network and then starts a job up to 15 minutes late. It works only when asked: no timer, and it ends as soon as nothing
+  can go on or a job has taken over. Measured with 20 downloads waiting: as in session 38.
 
 Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
 
@@ -933,7 +941,7 @@ Fixed on 2026-12-20, with the behaviour to keep:
 
 Fixed on 2026-12-19, with the behaviour to keep:
 
-- **P1-1**: changing a cleanup setting only stores it; the next feed update or finished download applies it.
+- **P1-1**: lowering a cleanup setting only stores it; the next feed update or finished download applies it. A higher limit counts at once (session 39).
   "Clean up downloads now" shows the count and asks first.
 - **P1-2 and the age limit**: neither limit deletes a manual download (`isManualDownload`) before it is played. Once
   played, the normal rules apply. `replayPending` protects a played episode that the user downloaded again.

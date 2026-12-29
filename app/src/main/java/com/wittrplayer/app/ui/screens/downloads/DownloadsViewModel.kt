@@ -94,6 +94,9 @@ class DownloadsViewModel @Inject constructor(
 
     fun sortBy(choice: GroupSort) { sort.value = choice }
 
+    /** The user looks at the downloads, or taps one that waits. */
+    fun checkNow() = downloadRepository.checkNow()
+
     fun cancel(episodeId: Long) {
         viewModelScope.launch { downloadRepository.cancelDownload(episodeId) }
     }

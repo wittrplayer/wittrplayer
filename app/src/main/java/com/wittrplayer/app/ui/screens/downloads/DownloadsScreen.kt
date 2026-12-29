@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.wittrplayer.app.data.repository.DownloadProgress.Stage
@@ -78,6 +79,11 @@ fun DownloadsScreen(navController: NavController, viewModel: DownloadsViewModel 
     var isCancelling by rememberSaveable { mutableStateOf(false) }
     var isSorting by rememberSaveable { mutableStateOf(false) }
     var cleanUp by remember { mutableStateOf<CleanUp?>(null) }
+
+    LifecycleStartEffect(viewModel) {
+        viewModel.checkNow()
+        onStopOrDispose { }
+    }
 
     if (isCancelling) AppDialog(
         onDismissRequest = { isCancelling = false },
@@ -137,7 +143,7 @@ fun DownloadsScreen(navController: NavController, viewModel: DownloadsViewModel 
 
             if (running.isNotEmpty()) item(key = "active") { SectionTitle("Downloading now") }
             items(running, key = { "active-${it.download.episode.id}" }) { row ->
-                DownloadItem(row, onCancel = { viewModel.cancel(row.download.episode.id) })
+                DownloadItem(row, onTap = viewModel::checkNow, onCancel = { viewModel.cancel(row.download.episode.id) })
             }
 
             if (shown.groups.isNotEmpty()) item(key = "phone") {
@@ -280,10 +286,11 @@ private fun FailedItem(row: EpisodeRow, onClick: () -> Unit, onRetry: () -> Unit
 private fun Stage.reason(): String = if (this == Stage.WAITING) "Waiting for its turn" else label
 
 @Composable
-private fun DownloadItem(row: DownloadRow, onCancel: () -> Unit) = DownloadCard {
+private fun DownloadItem(row: DownloadRow, onTap: () -> Unit, onCancel: () -> Unit) = DownloadCard {
     val episode = row.download.episode
     val progress = row.download.progress
-    Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp)) {
+    val tap = if (progress.stage.isWaiting) Modifier.clickable(onClickLabel = "Check now", onClick = onTap) else Modifier
+    Column(tap.padding(start = 12.dp, end = 4.dp, top = 12.dp)) {
         Column(Modifier.padding(end = 8.dp)) {
             EpisodeTitles(row.feedTitle, episode.title)
             val fraction = progress.fraction

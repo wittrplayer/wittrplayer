@@ -108,4 +108,83 @@ class WaitingDownloadsTest {
         listener.cancelAndJoin()
         assertTrue("${news.get()}", news.get() in 1..3)
     }
+
+    /** What the app does while it is on the screen, during [block]. */
+    private suspend fun CoroutineScope.open(block: suspend CoroutineScope.() -> Unit) {
+        val app = launch(Dispatchers.IO) { bed.check.whileOpen() }
+        block()
+        app.cancelAndJoin()
+    }
+
+    private fun requests() = bed.server.requests.count { it.startsWith("GET") }
+
+    private suspend fun awaitRequests(atLeast: Int) = withTimeout(8_000) { while (requests() < atLeast) delay(20) }
+
+    /** Android decides when a job runs, and it can wait for a quarter of an hour. The user who looks at the app does not. */
+    @Test
+    fun openingTheApp_startsWhatCanGoOn_withoutAJobOfAndroid() = showing {
+        addWaiting(2)
+        delay(1_000)
+        assertEquals("nothing runs the downloads", 0, requests())
+        open { withTimeout(8_000) { while (bed.episodes.getClaims().isNotEmpty()) delay(20) } }
+        assertEquals(2, requests())
+    }
+
+    /** With the app open, a change of the network or of a setting was found out only by a job. */
+    @Test
+    fun aDownloadThatIsTapped_orASettingThatChanged_startsAtOnce_whileTheAppIsOpen() = showing {
+        addWaiting(1)
+        bed.networks.become(Connection.METERED)
+        open {
+            delay(1_000)
+            assertEquals(0, requests())
+            bed.settings.edit { it[AppSettings.DOWNLOAD_ON_WIFI_ONLY] = false }
+            bed.downloads.settingsChanged()
+            awaitRequests(1)
+        }
+    }
+
+    /** On a network where Android finds no internet a download is tried once. Whoever looks at the app gets one more try, and not an endless row. */
+    @Test
+    fun aNetworkThatAndroidDoubts_getsOneMoreTry_eachTimeTheUserLooks() = showing {
+        bed.networks.become(Connection.UNMETERED, hasInternet = false)
+        val feed = bed.addFeed()
+        bed.downloads.enqueueDownload(bed.addEpisode(feed, 1, path = "/cut.mp3"))
+        open {
+            awaitRequests(1)
+            delay(3_000)
+            val tried = requests()
+            assertTrue("tried $tried times", tried <= 2)
+            bed.episodes.getClaims().forEach { bed.episodes.setDownloadRetry(it.id, attempts = 0, retryAt = 0) }
+            bed.downloads.checkNow()
+            awaitRequests(tried + 1)
+        }
+    }
+
+    /** The battery: with everything waiting, an open app does nothing until something asks. */
+    @Test
+    fun whileAllWait_anOpenAppLooksOnce() = showing {
+        addWaiting(5)
+        bed.networks.become(Connection.METERED)
+        awaitStage(Stage.WAITING_FOR_WIFI)
+        open {
+            delay(1_500)
+            val (asked, looked, planned) = Triple(bed.networks.asked.get(), bed.networks.looked.get(), bed.planned.get())
+            delay(8_000)
+            assertEquals("asked to hear about the network", asked, bed.networks.asked.get())
+            assertEquals("looked at the connection", looked, bed.networks.looked.get())
+            assertEquals("planned a job", planned, bed.planned.get())
+        }
+    }
+
+    @Test
+    fun aJobOfAndroid_takesOver() = showing {
+        val feed = bed.addFeed()
+        bed.downloads.enqueueDownload(bed.addEpisode(feed, 1, path = "/crawl.mp3"))
+        open {
+            awaitRequests(1)
+            bed.isJobRunning = true
+            withTimeout(8_000) { while (bed.runner.isRunning(shown.single().episode.id)) delay(20) }   // nobody runs it here once the job does
+        }
+    }
 }

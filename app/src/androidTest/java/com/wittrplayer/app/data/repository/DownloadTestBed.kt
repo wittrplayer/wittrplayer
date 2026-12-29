@@ -20,6 +20,7 @@ import com.wittrplayer.app.data.network.Connection
 import com.wittrplayer.app.data.network.LinkCheck
 import com.wittrplayer.app.data.network.Networks
 import com.wittrplayer.app.data.parser.FeedParser
+import com.wittrplayer.app.service.DownloadCheck
 import com.wittrplayer.app.service.DownloadKeeper
 import com.wittrplayer.app.service.UserNotifications
 import okhttp3.Dns
@@ -61,10 +62,17 @@ class DownloadTestBed {
     /** Counts how often the app would have asked Android to run the downloads. */
     val planned = AtomicInteger()
     val systemDownloads = SystemDownloads(context, episodes, finished)
+    /** A job of Android runs the downloads, as far as the app can tell. */
+    @Volatile var isJobRunning = false
+    private val keeper = object : DownloadKeeper {
+        override suspend fun update() { planned.incrementAndGet() }
+        override val isRunning get() = isJobRunning
+    }
+    /** The app is on the screen for as long as someone calls its whileOpen. */
+    val check = DownloadCheck(runner, keeper)
     val downloads = DownloadRepositoryImpl(
         context, episodes, db.feedDao(), settings, finished, networks, runner, systemDownloads,
-        object : DownloadKeeper { override suspend fun update() { planned.incrementAndGet() } },
-        db.queueSnapshotDao()
+        keeper, db.queueSnapshotDao(), check
     )
     val episodeRepository = EpisodeRepositoryImpl(
         db, episodes, db.feedDao(), db.smartPlaylistDao(), db.queueSnapshotDao(), MyEpisodesList(db, settings)
