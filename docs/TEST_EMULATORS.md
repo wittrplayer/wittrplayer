@@ -60,7 +60,8 @@ emulator -avd <name> -port <port> -read-only -no-snapshot-save -no-boot-anim -no
 To make one from the command line (replace the package and the name):
 
 ```
-sdkmanager "system-images;android-30;default;x86_64"
+android sdk install system-images/android-30/default/x86_64      # newer command-line tools
+sdkmanager "system-images;android-30;default;x86_64"             # older ones
 avdmanager create avd -n wp30 -k "system-images;android-30;default;x86_64" -d pixel_6
 ```
 

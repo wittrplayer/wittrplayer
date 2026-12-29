@@ -242,6 +242,8 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
   "Download" and on a change of a setting. While the app is on the screen it downloads by itself, without a job of Android, because Android can
   think otherwise about the network and then starts a job up to 15 minutes late. It works only when asked: no timer, and it ends as soon as nothing
   can go on or a job has taken over. Measured with 20 downloads waiting: as in session 38.
+- **The rig installs emulator images with whichever Android tool is there** (`Sdk.installCommands`): `android` first, which newer command-line tools have
+  in place of `sdkmanager`, then `sdkmanager`. When neither works, the message names the image and the way through Android Studio.
 
 Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
 

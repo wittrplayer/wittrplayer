@@ -206,8 +206,9 @@ about the run (the settings chosen, what the user did, what the server served).
 
 ## Devices
 
-The rig makes its own emulators if they are missing, with the standard Android tools (`sdkmanager`, `avdmanager`), so the same devices
-exist on any PC:
+The rig makes its own emulators if they are missing, with the standard Android tools, so the same devices exist on any PC. The
+images come through `android`, or through `sdkmanager` where the command-line tools are older; when neither can, the rig says which image to
+install and where in Android Studio. `avdmanager` makes the emulators:
 
 | Name | Android | System image | Screen |
 |---|---|---|---|
@@ -311,7 +312,8 @@ A second PC can play its own range of run numbers. It never changes the reposito
 ### Once
 
 1. Install git, a JDK 21 and the Android SDK (Android Studio brings the last two). From the SDK: `platform-tools`, `emulator` and
-   `cmdline-tools`. Accept the licences once with `sdkmanager --licenses`. The rig installs the system images it needs by itself.
+   `cmdline-tools`. The rig installs the system images it needs by itself. When it cannot, it names the image: install that one in Android
+   Studio under Tools > SDK Manager > SDK Platforms, with "Show Package Details" switched on.
 2. Switch on hardware acceleration for the emulator: on Windows the feature "Windows Hypervisor Platform", on Linux KVM.
 3. Get the repository with its whole history, which the Switcher needs, and make pushing impossible:
 
