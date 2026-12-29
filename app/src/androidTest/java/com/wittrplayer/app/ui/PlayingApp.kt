@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui
 
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -18,9 +19,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.datastore.preferences.core.edit
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import androidx.datastore.preferences.core.edit
 import com.wittrplayer.app.AppShell
 import com.wittrplayer.app.MainActivity
 import com.wittrplayer.app.data.local.WittrPlayerDatabase
@@ -70,6 +71,8 @@ abstract class PlayingApp {
 
     @Before
     fun fill() = runBlocking {
+        // A run that broke off leaves its podcast behind
+        db.feedDao().getAllFeedsList().filter { it.url == "http://127.0.0.1:1/player" }.forEach { db.feedDao().deleteFeed(it) }
         feedId = db.feedDao().upsertFeed(FeedEntity(url = "http://127.0.0.1:1/player", title = "Player podcast", autoUpdate = false))
         folder = File(compose.activity.getExternalFilesDir(null), "podcasts/$feedId").apply { mkdirs() }
         val file = File(folder, "episode.wav").apply { writeBytes(silence(120)) }
@@ -85,18 +88,36 @@ abstract class PlayingApp {
         }
         db.episodeDao().reorderMyEpisodes(ids)   // newest first is the same order
         settings.edit { it.remove(AppSettings.FLOATING_MINI_PLAYER); it.remove(AppSettings.MINI_PLAYER_SIZE); it.remove(AppSettings.MY_EPISODES_SORT) }
-        // The app itself, without the welcome of a new installation
-        compose.runOnUiThread {
-            compose.activity.setContent {
-                val density = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                    WittrPlayerTheme(isDark) { AppShell(screen, navController = rememberNavController().also { navigation = it }) }
-                }
-            }
+        awaitRotation()
+        compose.waitUntil("My Episodes shows the podcast", 20_000) {
+            showApp()
+            compose.onAllNodes(hasText("Player episode 1")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Player episode 1")).fetchSemanticsNodes().isNotEmpty() }
         root()
         Unit
+    }
+
+    private var shownIn: MainActivity? = null
+
+    /** The app itself, without the welcome of a new installation. Android makes the activity anew when the phone turns, and the content is gone. */
+    private fun showApp() = compose.runOnUiThread {
+        if (compose.activity === shownIn) return@runOnUiThread
+        shownIn = compose.activity
+        compose.activity.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                WittrPlayerTheme(isDark) { AppShell(screen, navController = rememberNavController().also { navigation = it }) }
+            }
+        }
+    }
+
+    /** The home screen of Android 8 is always upright. On a phone that is locked on its side the app opens upright too, and turns a moment later. */
+    private fun awaitRotation() {
+        val resolver = compose.activity.contentResolver
+        if (Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1) != 0) return
+        val wanted = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, 0)
+        @Suppress("DEPRECATION")
+        for (look in 1..50) if (compose.activity.windowManager.defaultDisplay.rotation == wanted) return else Thread.sleep(100)
     }
 
     @After
@@ -146,8 +167,8 @@ abstract class PlayingApp {
 
     /** The screen of the app. A dialog or a menu is a window of its own, and no test here expects one: say what it is. */
     protected fun root(): Rect {
-        // On a device that had the app before, the first start offers access to its earlier backups
-        if (isShown("Earlier backups")) tap("Not now")
+        // The first start can offer to keep backups, or access to those of an earlier installation
+        if (isShown("Earlier backups") || isShown("Keep backups in Download?")) tap("Not now")
         val roots = compose.onAllNodes(isRoot())
         val all = roots.fetchSemanticsNodes()
         if (all.size > 1) throw AssertionError("A window is open over the app:\n" + roots[1].printToString(maxDepth = 12))
