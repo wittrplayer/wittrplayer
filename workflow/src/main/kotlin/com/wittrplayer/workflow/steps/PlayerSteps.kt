@@ -82,7 +82,11 @@ object PlayerSteps {
         tap("Set sleep timer")
         find("Other, in minutes")
         val began = System.currentTimeMillis()
-        if (minutes == null) tap("End of episode") else { type("$minutes"); tap("Set") }
+        if (minutes == null) {
+            // The keyboard comes with the panel, and pushes its buttons up under the finger
+            waitUntil(3) { device.isKeyboardUp() }
+            tap(atRest { find("End of episode") })
+        } else { type("$minutes"); tap("Set") }
         Thread.sleep(1000)
         if (minutes == null) {
             // The one that plays now: the one before may have ended while the menu was open

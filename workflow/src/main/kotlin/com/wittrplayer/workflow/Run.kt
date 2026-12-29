@@ -309,7 +309,7 @@ class Run(
     }
 
     /** The keyboard may come by itself, and pushes a window with a field up: a tap where the field was would close that window. */
-    private fun atRest(field: () -> Node): Node {
+    internal fun atRest(field: () -> Node): Node {
         var at = field()
         repeat(8) {
             Thread.sleep(400)
