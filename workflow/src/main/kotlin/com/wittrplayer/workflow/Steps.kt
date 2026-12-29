@@ -22,6 +22,8 @@ object Steps {
         world.net = Net.OFF
         openApp()
         tap("Skip")
+        // While Android itself is still starting, a window of its own may lie over the app for a moment, and it drops the tap
+        if (!waitUntil(5) { !screen().has("Skip") }) tap("Skip")
         find("My Episodes")
         Thread.sleep(1500)
         if (has("Earlier backups")) tap("Not now")
