@@ -233,8 +233,11 @@ class SafeAreaTest : PlayingApp() {
     /** Opens it anew, whatever was open. */
     private fun open(to: Screen) {
         closeWindows()
+        // Back first, and then on, as a user goes. In one go the new screen stands there while the field of the old one loses the cursor:
+        // Android 8 then gives it to the field of the new one, and the keyboard comes up
+        compose.runOnUiThread { navigation.popBackStack(Screen.MyEpisodes.route, inclusive = false) }
+        compose.waitForIdle()
         compose.runOnUiThread {
-            navigation.popBackStack(Screen.MyEpisodes.route, inclusive = false)
             navigation.navigate(screens.getValue(to)()) { if (to == Screen.MyEpisodes) popUpTo(Screen.MyEpisodes.route) { inclusive = true } }
         }
         compose.waitUntil("$to is open", 10_000) { shownCount(if (to == Screen.MyEpisodes) "Podcasts" else "Back") > 0 && navigation.currentDestination?.route == to.route }
