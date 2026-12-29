@@ -252,6 +252,11 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
   screen needs the room.
 - **`SafeAreaTest` walks through everything**: each screen, both panels, the player, and every menu and dialog that a tap opens, with the
   keyboard up in every text field. A new `Screen` has to be added to its list, or it fails. Run it as `docs/TEST_EMULATORS.md` says.
+- **The freeze of Binger 12 after a restart is the load of the rig, not a fault of the app.** Android says "isn't responding" when the main thread gives
+  no answer for 5 seconds. Measured with the data of that run, on an emulator of Android 17 with two processors, three restarts each: with the load of
+  the rig, which takes as much of the processor as the app does, the first screen came after 18 seconds and the longest frame took up to 9; with the
+  same load where Android keeps apps that are not on the screen, after 11 to 13 seconds, as with no load at all. Without a restart it takes 2, and the
+  longest frame about 1. So on a phone other apps cannot cause it. A very slow phone in its first half minute after a restart still could.
 
 Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
 

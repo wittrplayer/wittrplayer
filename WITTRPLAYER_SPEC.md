@@ -3215,6 +3215,10 @@ the Back that leaves the app from My Episodes.
 
 ### Key UI Patterns
 
+**The safe area:** nothing that the user reads or taps stands under Android's buttons or gesture bar, under the status bar or a camera cut-out, or
+behind the keyboard. That holds for every screen, panel, menu, dialog and message, upright and on its side. While the user types, the mini
+player and the card about an import are away. A dialog that is higher than the room left scrolls.
+
 **Two-pane on tablets (sw600dp+):** not built. Tablets have the same panels as phones.
 
 **Episode list scrolling:**

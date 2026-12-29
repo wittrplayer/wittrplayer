@@ -96,7 +96,7 @@ and afterwards `adb shell wm size reset` and `adb shell wm density reset`.
 | Mode | How |
 |---|---|
 | Three buttons, or gestures (Android 11 and 17) | `cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton`, or `.gestural` |
-| On its side | `settings put system accelerometer_rotation 0`, then `settings put system user_rotation 1` |
+| On its side | `settings put system accelerometer_rotation 0`, then `settings put system user_rotation 1`. Android 17 also needs `wm user-rotation lock 1`, Android 11 `wm set-user-rotation lock 1`. Turn it last and check it: a change of the size or the cut-out turns it back a moment later |
 | A camera cut-out (Android 11 and 17) | `cmd overlay enable com.android.internal.display.cutout.emulation.tall` |
 | A small screen | `wm size 320x640` and `wm density 160` |
 
