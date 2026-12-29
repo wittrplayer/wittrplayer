@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -141,7 +140,7 @@ fun FeedMenuRow(
             IconButton(onClick = { isOpen = true }) {
                 Icon(Icons.Default.MoreVert, contentDescription = "Options for ${feed.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            AppMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
                 @Composable
                 fun item(text: String, icon: ImageVector, action: (FeedEntity) -> Unit) = DropdownMenuItem(
                     text = { Text(text) }, leadingIcon = { Icon(icon, contentDescription = null) }, onClick = { isOpen = false; action(feed) }

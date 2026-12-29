@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -362,7 +361,7 @@ fun EpisodeMenu(
         IconButton(onClick = { isExpanded = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = tint)
         }
-        DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
+        AppMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
             extras.forEach { extra ->
                 DropdownMenuItem(
                     text = { Text(extra.label) },
@@ -373,7 +372,7 @@ fun EpisodeMenu(
                     }
                 )
             }
-            if (episode == null) return@DropdownMenu
+            if (episode == null) return@AppMenu
             // Not every list follows the database, so the menu does that itself while it is open
             val flow = remember(episode.id) { actions.episodeFlow(episode.id) }
             val current = flow.collectAsState(episode).value ?: episode

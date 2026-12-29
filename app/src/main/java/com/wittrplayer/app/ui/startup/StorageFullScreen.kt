@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import com.wittrplayer.app.ui.frame.safeArea
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -37,7 +37,7 @@ fun StorageFullScreen(onOpenStorage: (() -> Unit)? = null) {
         Unit
     }
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+        Column(Modifier.safeArea().verticalScroll(rememberScrollState()).padding(24.dp)) {
             Text("WittrPlayer", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(16.dp))
             Text(StorageCheck.MESSAGE, style = MaterialTheme.typography.bodyLarge)

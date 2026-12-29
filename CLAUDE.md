@@ -244,6 +244,14 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
   can go on or a job has taken over. Measured with 20 downloads waiting: as in session 38.
 - **The rig installs emulator images with whichever Android tool is there** (`Sdk.installCommands`): `android` first, which newer command-line tools have
   in place of `sdkmanager`, then `sdkmanager`. When neither works, the message names the image and the way through Android Studio.
+- **One safe area** (`ui/frame/SafeArea.kt`). It alone knows where Android draws: the status bar, a cut-out, the buttons or the gesture bar, and the
+  keyboard. `AppShell` puts every screen of the navigation graph in a `SafeArea`, and the player, the panels, the welcome and the storage message stand
+  in one too. So a new screen has nothing to do, and no screen uses `WindowInsets` of its own. The colour of the title bar goes on behind the
+  status bar by itself (`titleBar()`). A dialog is an `AppDialog` and a menu an `AppMenu`: Material's own reach behind the keyboard or into the status bar on a phone on its side.
+- **While the user types** the mini player and the card about an import are away (`rememberIsTyping`): they would be behind the keyboard, and the
+  screen needs the room.
+- **`SafeAreaTest` walks through everything**: each screen, both panels, the player, and every menu and dialog that a tap opens, with the
+  keyboard up in every text field. A new `Screen` has to be added to its list, or it fails. Run it as `docs/TEST_EMULATORS.md` says.
 
 Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
 
@@ -269,7 +277,7 @@ Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with w
   player, the import card, the buttons of a panel and Android's buttons, also at the side in landscape. `MessagesTest` holds it without a player
   and with both looks in both sizes. Run it with three buttons and with gestures, upright, on its side and at 320x640.
 - **With the bar and nothing in the player, `AppShell` has no room for Android's buttons of its own**: the bar is there and empty. What stands below the
-  screens, such as the import card, has to keep clear of them itself. The screens do it with their own `Scaffold`.
+  screens, such as the import card, takes `safeArea()` itself. The screens stand in a `SafeArea` (session 39).
 - **The name of a book goes on only between two words** in "Continue" and in the list of a folder. The button stands below the name where it would
   leave it too little room (`TextBesideButton`); `MeasuredText` therefore says how wide its longest word is.
 - **`FeedStatus` counts all episodes**, not those that the filter leaves: the note about the filter says that there are none, with "Show all".

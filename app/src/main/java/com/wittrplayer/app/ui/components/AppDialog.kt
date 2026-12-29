@@ -1,28 +1,42 @@
 package com.wittrplayer.app.ui.components
 
+import android.util.TypedValue
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import com.wittrplayer.app.ui.frame.safeArea
 
 /**
  * Every dialog of the app. It looks like the `AlertDialog` of Material, and differs where the window is too low for it: on a small
@@ -32,7 +46,7 @@ import androidx.compose.ui.window.DialogProperties
  *
  * A list in [text] needs a height of its own (`heightIn(max = ...)`), as a list inside something that scrolls always does.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppDialog(
     onDismissRequest: () -> Unit,
@@ -43,8 +57,8 @@ fun AppDialog(
     text: @Composable (() -> Unit)? = null,
     properties: DialogProperties = DialogProperties()
 ) {
-    BasicAlertDialog(onDismissRequest, modifier, properties) {
-        Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
+    DialogArea(onDismissRequest, properties) {
+        Surface(modifier, shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
             BoxWithConstraints {
                 val window = constraints.maxHeight
                 Layout(
@@ -96,6 +110,49 @@ fun AppDialog(
             }
         }
     }
+}
+
+/**
+ * The window of a dialog is as large as the screen, and the dialog stands in the middle of the [safeArea] in it. Android itself only moves a
+ * dialog up for the keyboard. On a phone on its side a dialog can be taller than what is left, and its buttons stayed behind the keyboard.
+ */
+@Composable
+private fun DialogArea(onDismissRequest: () -> Unit, properties: DialogProperties, dialog: @Composable () -> Unit) {
+    val app = LocalActivity.current?.window
+    Dialog(
+        onDismissRequest,
+        DialogProperties(properties.dismissOnBackPress, properties.dismissOnClickOutside, properties.securePolicy, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        val view = LocalView.current
+        // The icons of the status bar stay as they are on the screen below
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            val below = WindowCompat.getInsetsController(app ?: return@SideEffect, app.decorView)
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = below.isAppearanceLightStatusBars
+                isAppearanceLightNavigationBars = below.isAppearanceLightNavigationBars
+            }
+        }
+        val outside = if (!properties.dismissOnClickOutside) Modifier else Modifier.pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } }
+        Box(Modifier.fillMaxSize().then(outside).safeArea(), contentAlignment = Alignment.Center) {
+            // A tap beside the buttons is not a tap outside
+            Box(Modifier.width(dialogWidth()).pointerInput(Unit) { detectTapGestures { } }, propagateMinConstraints = true) { dialog() }
+        }
+    }
+}
+
+/** As wide as Android makes a dialog: 320 dp, on a tablet 560, and never less than a share of the screen that the phone decides. */
+@Composable
+private fun dialogWidth(): Dp {
+    val screen = LocalConfiguration.current
+    val theme = LocalContext.current.theme
+    val share = remember(screen, theme) {
+        val value = TypedValue()
+        val attribute = if (screen.screenWidthDp < screen.screenHeightDp) android.R.attr.windowMinWidthMinor else android.R.attr.windowMinWidthMajor
+        if (theme.resolveAttribute(attribute, value, true) && value.type == TypedValue.TYPE_FRACTION) value.getFraction(1f, 1f) else 0f
+    }
+    val usual = if (screen.smallestScreenWidthDp >= 600) 560 else 320
+    return maxOf(usual.toFloat(), screen.screenWidthDp * share).coerceAtMost(screen.screenWidthDp.toFloat()).dp
 }
 
 /** In pixels. No text of a dialog is this tall. */

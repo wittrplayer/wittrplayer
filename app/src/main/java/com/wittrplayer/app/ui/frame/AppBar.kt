@@ -1,26 +1,21 @@
 package com.wittrplayer.app.ui.frame
 
 import androidx.compose.ui.text.TextStyle
+import com.wittrplayer.app.ui.components.AppMenu
 import com.wittrplayer.app.ui.components.MiddleText
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Badge
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -75,8 +70,7 @@ fun AppBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.bar)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                .titleBar()
                 .heightIn(min = 60.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -140,6 +134,6 @@ fun MoreMenu(description: String = "Menu", items: @Composable (close: () -> Unit
     var isOpen by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { isOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = description) }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) { items { isOpen = false } }
+        AppMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) { items { isOpen = false } }
     }
 }

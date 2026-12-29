@@ -8,10 +8,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.material3.SnackbarDuration
@@ -37,9 +33,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -63,17 +57,21 @@ import com.wittrplayer.app.ui.frame.PodcastsPanel
 import com.wittrplayer.app.ui.frame.rememberPanelState
 import com.wittrplayer.app.ui.screens.feedlist.FeedListUiState
 import com.wittrplayer.app.ui.screens.feedlist.FeedListViewModel
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import com.wittrplayer.app.service.DownloadCheck
 import com.wittrplayer.app.ui.screens.player.UpNextPanel
 import com.wittrplayer.app.ui.screens.player.UpNextViewModel
 import com.wittrplayer.app.data.settings.appColour
 import com.wittrplayer.app.ui.theme.ShownColours
 import com.wittrplayer.app.ui.theme.LocalFrameColors
 import com.wittrplayer.app.service.DownloadErrors
+import com.wittrplayer.app.ui.frame.SafeArea
+import com.wittrplayer.app.ui.frame.rememberIsTyping
+import com.wittrplayer.app.ui.frame.safeArea
+import com.wittrplayer.app.ui.frame.safeBottom
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import com.wittrplayer.app.service.DownloadCheck
 import com.wittrplayer.app.service.MobileDataPrompts
 import com.wittrplayer.app.service.PlaybackNotificationManager
 import com.wittrplayer.app.service.PlaybackService
@@ -111,6 +109,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
 import com.wittrplayer.app.ui.components.ImportFinishedCard
 import com.wittrplayer.app.ui.components.MiniPlayer
@@ -156,12 +155,12 @@ class MainActivity : ComponentActivity() {
         intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> null
         intent.action == Intent.ACTION_VIEW -> intent.dataString
         intent.action == Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT) ?: ""
-    @Inject lateinit var downloadCheck: DownloadCheck
         else -> null
     }
 
     @Inject lateinit var dataStore: DataStore<Preferences>
     @Inject lateinit var notificationManager: PlaybackNotificationManager
+    @Inject lateinit var downloadCheck: DownloadCheck
 
     private val requestedScreen = MutableStateFlow<Screen?>(null)
 
@@ -211,23 +210,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    private var checking: Job? = null
-
     }
 
     // The dialog in AppShell asks about a blocked stream while the app is visible, a notification otherwise
     private val isStorageFull get() = (application as WittrPlayerApp).isStorageFull
-        checking = lifecycleScope.launch(Dispatchers.Default) { logErrors("WP.Download", "Looking at the waiting downloads") { downloadCheck.whileOpen() } }
+
+    private var checking: Job? = null
 
     override fun onStart() {
         super.onStart()
         if (isStorageFull) return
-        checking?.cancel()
         notificationManager.cancelStreamBlocked()
+        checking = lifecycleScope.launch(Dispatchers.Default) { logErrors("WP.Download", "Looking at the waiting downloads") { downloadCheck.whileOpen() } }
     }
 
     override fun onStop() {
         super.onStop()
+        checking?.cancel()
         if (isStorageFull) {
             // The user leaves to free space. Opening the app again starts it anew, so that it looks at the storage again
             if (!isChangingConfigurations) {
@@ -271,8 +270,10 @@ class MainActivity : ComponentActivity() {
 
 /** The frame around every screen: the two panels, the mini player and the messages. Each screen draws its own [com.wittrplayer.app.ui.frame.AppBar]. */
 @Composable
-fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: MutableStateFlow<Long?> = MutableStateFlow(null)) {
-    val navController = rememberNavController()
+fun AppShell(
+    requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: MutableStateFlow<Long?> = MutableStateFlow(null),
+    navController: NavHostController = rememberNavController()
+) {
     val panels = rememberPanelState()
     val player = rememberPlayerSheetState()
     // These belong to the activity: the panels and the screens see the same state, and collapsed categories stay so while the app is open
@@ -410,7 +411,7 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
     }
     var miniPlayerHeight by remember { mutableIntStateOf(0) }
     var importCardHeight by remember { mutableIntStateOf(0) }   // without the room below it
-    val sideInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+    val isTyping by rememberIsTyping()
     val footerHeights = remember { mutableStateMapOf<Panel, Int>() }
 
     PanelFrame(
@@ -439,17 +440,18 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
             // Above the mini player, or above the buttons at the bottom of a panel
             val bottom = with(LocalDensity.current) { miniPlayerHeight.toDp() }
             val footer = with(LocalDensity.current) { (footerHeights[panels.open] ?: 0).toDp() }
-            val buttons = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+            val buttons = with(LocalDensity.current) { safeBottom().toDp() }   // or the keyboard
             val card = with(LocalDensity.current) { importCardHeight.toDp() }
             Box(
                 Modifier.align(Alignment.BottomCenter).padding(
                     bottom = when {
-                        panels.open != null -> footer
+                        panels.open != null -> footer + buttons
+                        isTyping            -> buttons
                         isFullPlayer        -> buttons
                         hasMiniPlayer       -> bottom + card
                         else                -> buttons + card
                     }
-                ).windowInsetsPadding(sideInsets)   // in landscape the buttons of Android can be at the side
+                ).safeArea(WindowInsetsSides.Horizontal)   // in landscape the buttons of Android can be at the side
             ) { SnackbarHost(snackbarHostState) }
         }
     ) {
@@ -461,7 +463,7 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
                 // With its room: for the floating look that is the card, the gap around it and the buttons of Android below it
                 val miniPlayer = @Composable {
                     Box(Modifier.onSizeChanged { miniPlayerHeight = it.height }) {
-                        MiniPlayer(
+                        if (!isTyping) MiniPlayer(
                             onTap = player::open, viewModel = playbackViewModel,
                             modifier = Modifier.dragsPlayer(player) { (areaHeight - miniPlayerHeight).toFloat() }
                         )
@@ -469,29 +471,28 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
                 }
                 Scaffold(
                     modifier = whileCovered,
-                    // The title bar of a screen goes on behind the status bar, so only the bottom is taken care of here
-                    contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Bottom),
+                    contentWindowInsets = WindowInsets(0),   // SafeArea takes care of them, see below
                     // The bar has room of its own below the screens. The floating card has none: it stands over them, see below
                     bottomBar = { if (!isFloating) miniPlayer() }
                 ) { innerPadding ->
                     val density = LocalDensity.current
-                    val bottomInsets = WindowInsets.systemBars.only(WindowInsetsSides.Bottom)
+                    val bottom = safeBottom()
                     // What the floating player stands over, of a screen that ends above the buttons of Android
-                    val overScreen = with(density) { (miniPlayerHeight - WindowInsets.systemBars.getBottom(density)).coerceAtLeast(0).toDp() }
+                    val overScreen = with(density) { (miniPlayerHeight - bottom).coerceAtLeast(0).toDp() }
                     val floatsOver = if (isFloating) overScreen else 0.dp
                     Column(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
                         // A screen keeps this much room below what scrolls on it. Not while the card about an import is below the screen:
                         // then that card stands above the player, and the screen ends above both
                         CompositionLocalProvider(LocalPlayerSpace provides if (importCardHeight > 0) 0.dp else floatsOver) {
                             // The room for the buttons of Android is then below the card, and not below the screen too
-                            val aboveCard = if (importCardHeight > 0) Modifier.consumeWindowInsets(bottomInsets) else Modifier
-                            WittrPlayerNavGraph(navController = navController, modifier = Modifier.weight(1f).then(aboveCard))
+                            val edges = if (importCardHeight > 0) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
+                            SafeArea(Modifier.weight(1f), edges) { WittrPlayerNavGraph(navController) }
                         }
                         // Clear of the player and of the buttons of Android. With the bar and nothing to play, the empty bar leaves no room for them
-                        val belowCard = if (importCardHeight > 0) Modifier.padding(bottom = floatsOver).windowInsetsPadding(bottomInsets) else Modifier
-                        Box(belowCard.windowInsetsPadding(sideInsets).onSizeChanged { importCardHeight = it.height }) {
+                        val belowCard = if (importCardHeight > 0) Modifier.padding(bottom = floatsOver).safeArea(WindowInsetsSides.Bottom) else Modifier
+                        Box(belowCard.safeArea(WindowInsetsSides.Horizontal).onSizeChanged { importCardHeight = it.height }) {
                             // Android can open the app at any screen. Manage feeds has the summary itself.
-                            if (currentRoute != Screen.AllPublished.route) {
+                            if (currentRoute != Screen.AllPublished.route && !isTyping) {
                                 ImportFinishedCard(onShow = { navController.navigate(Screen.AllPublished.route) { launchSingleTop = true } })
                             }
                         }
@@ -499,7 +500,7 @@ fun AppShell(requestedScreen: MutableStateFlow<Screen?>, requestedEpisode: Mutab
                 }
                 if (isFloating) Box(Modifier.align(Alignment.BottomCenter).then(whileCovered)) { miniPlayer() }
                 PlayerSheet(player, areaHeight, miniPlayerHeight) {
-                    PlayerScreen(navController, playbackViewModel, onOpenUpNext = { panels.show(Panel.UP_NEXT) }, onClose = player::close)
+                    SafeArea { PlayerScreen(navController, playbackViewModel, onOpenUpNext = { panels.show(Panel.UP_NEXT) }, onClose = player::close) }
                 }
             }
         }

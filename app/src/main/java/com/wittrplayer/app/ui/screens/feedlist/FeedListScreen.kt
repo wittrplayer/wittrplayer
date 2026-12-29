@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.screens.feedlist
 
+import com.wittrplayer.app.ui.components.AppMenu
 import com.wittrplayer.app.ui.frame.MANAGE_PODCASTS
 import com.wittrplayer.app.ui.navigation.navigateOnce
 import com.wittrplayer.app.ui.frame.AppBar
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -124,7 +124,7 @@ fun FeedListScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                 }
-                DropdownMenu(
+                AppMenu(
                     expanded = showAddMenu,
                     onDismissRequest = { showAddMenu = false }
                 ) {

@@ -1,14 +1,8 @@
 package com.wittrplayer.app.ui.screens.onboarding
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.unit.sp
@@ -32,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -63,6 +56,8 @@ import com.wittrplayer.app.data.settings.OnboardingStep
 import com.wittrplayer.app.ui.components.ImportSummary
 import com.wittrplayer.app.ui.components.ImportSummaryViewModel
 import com.wittrplayer.app.ui.navigation.Screen
+import com.wittrplayer.app.ui.frame.SafeArea
+import com.wittrplayer.app.ui.frame.titleBar
 
 /**
  * The welcome on the first start. Every step can be skipped. It comes back at the same step until the user finishes or skips it.
@@ -89,20 +84,17 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: (Screen?) -> Un
     SystemBarIcons(isNavigationOnDark = frame.isDark)
     // Every page has its own place, and opens at the top. With one for all of them, a page opened as far down as the last one was left
     val scroll = key(step) { rememberScrollState() }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    SafeArea { Column(Modifier.fillMaxSize()) {
         // The same bar as every screen has, so the welcome looks like the app that follows it
         Row(
-            Modifier.fillMaxWidth().background(frame.bar)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-                .heightIn(min = 60.dp).padding(start = 16.dp, end = 4.dp),
+            Modifier.fillMaxWidth().titleBar().heightIn(min = 60.dp).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("WittrPlayer", color = frame.onDark, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButton(onClick = { onFinished(null) }, Modifier.heightIn(min = 48.dp)) { Text("Skip", color = frame.onDark) }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(vertical = CARD_GAP / 2)
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = CARD_GAP / 2)
         ) {
             SectionCard {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -119,9 +111,9 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: (Screen?) -> Un
             "Step ${index + 1} of ${steps.size}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally).navigationBarsPadding().padding(vertical = 12.dp)
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp)
         )
-    }
+    } }
 }
 
 @Composable

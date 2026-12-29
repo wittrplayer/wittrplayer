@@ -89,6 +89,17 @@ adb shell wm density 160
 
 and afterwards `adb shell wm size reset` and `adb shell wm density reset`.
 
+## Where Android draws: the modes for the layout tests
+
+`SafeAreaTest` and `MessagesTest` read from the device where Android draws, so they prove only the mode they run in. Before a release run both in each:
+
+| Mode | How |
+|---|---|
+| Three buttons, or gestures (Android 11 and 17) | `cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton`, or `.gestural` |
+| On its side | `settings put system accelerometer_rotation 0`, then `settings put system user_rotation 1` |
+| A camera cut-out (Android 11 and 17) | `cmd overlay enable com.android.internal.display.cutout.emulation.tall` |
+| A small screen | `wm size 320x640` and `wm density 160` |
+
 ## What differs between them, and matters to tests
 
 - **A metered connection.** `CarTest` makes the Wi-Fi of the emulator metered through the shell

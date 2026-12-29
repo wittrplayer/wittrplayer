@@ -9,18 +9,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
+import com.wittrplayer.app.ui.frame.safeArea
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -101,15 +97,14 @@ fun MiniPlayer(onTap: () -> Unit, viewModel: PlaybackViewModel, modifier: Modifi
         }
         if (isFloating) {
             // Clear of the buttons of Android and of a cutout, then the gap. The room around the card takes no touch: the list behind it does
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(PLAYER_INSETS).padding(FLOATING_GAP)) { bar(moving) }
+            Box(Modifier.fillMaxWidth().safeArea(PLAYER_EDGES).padding(FLOATING_GAP)) { bar(moving) }
         } else {
             bar(moving)
         }
     }
 }
 
-private val PLAYER_INSETS @Composable get() =
-    WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+private val PLAYER_EDGES = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
 
 /**
  * The heights are minimums: with large text it grows.
@@ -133,10 +128,10 @@ internal fun MiniPlayerBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (isFloating) Modifier else Modifier.safeArea(PLAYER_EDGES))
                     .clickable(onClickLabel = "Open the player", onClick = onTap)
                     // What a swipe to the left does, for someone who cannot swipe
                     .semantics { customActions = listOf(CustomAccessibilityAction(CLOSE_PLAYER) { onClose(); true }) }
-                    .then(if (isFloating) Modifier else Modifier.windowInsetsPadding(PLAYER_INSETS))
                     .heightIn(min = if (isLarge) 93.dp else 61.dp)
                     .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically

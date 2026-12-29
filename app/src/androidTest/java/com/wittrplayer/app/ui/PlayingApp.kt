@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import androidx.datastore.preferences.core.edit
 import com.wittrplayer.app.AppShell
 import com.wittrplayer.app.MainActivity
@@ -59,6 +61,7 @@ abstract class PlayingApp {
     protected val screen = MutableStateFlow<Screen?>(null)
     protected var fontScale by mutableFloatStateOf(1f)
     protected var isDark by mutableStateOf(false)
+    protected lateinit var navigation: NavHostController
     protected var feedId = 0L
     protected var ids = emptyList<Long>()
     private lateinit var folder: File
@@ -86,7 +89,9 @@ abstract class PlayingApp {
         compose.runOnUiThread {
             compose.activity.setContent {
                 val density = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) { WittrPlayerTheme(isDark) { AppShell(screen) } }
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    WittrPlayerTheme(isDark) { AppShell(screen, navController = rememberNavController().also { navigation = it }) }
+                }
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Player episode 1")).fetchSemanticsNodes().isNotEmpty() }
