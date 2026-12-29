@@ -79,7 +79,9 @@ object PlayerSteps {
         if (!openPlayer()) { note("The mini player is gone"); return@Step }
         val episode = current() ?: return@Step
         note(episode.toString())
-        tap("Set sleep timer")
+        // The next episode may begin just now, and a longer name moves the buttons down under the finger
+        tap(atRest { find("Set sleep timer") })
+        if (!has("Other, in minutes", if (isSlow) 15 else 5)) tap(atRest { find("Set sleep timer") })
         find("Other, in minutes")
         val began = System.currentTimeMillis()
         if (minutes == null) {
