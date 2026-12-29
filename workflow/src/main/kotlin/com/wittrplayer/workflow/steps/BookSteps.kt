@@ -46,8 +46,15 @@ object BookSteps {
         val local = dir.resolve("audio").apply { deleteRecursively() }
         for ((path, seconds) in parts) local.resolve("${book.folder}/$path").apply { parentFile.mkdirs() }.writeBytes(Tone.wav(seconds))
         // The folder first, then what is in it: "push" into a folder that is there puts it inside
-        device.sh("mkdir -p '$ROOT/${shelf.name}'")
-        local.listFiles()!!.forEach { device.adb("push", it.path, "$ROOT/${shelf.name}/", seconds = 300) }
+        val place = "$ROOT/${shelf.name}"
+        fun isThere(path: String) = "yes" in device.sh("[ -d '$path' ] && echo yes")
+        // On a device that has just started the storage may come a moment later, and what was made before that is gone
+        fun make(): Boolean { device.sh("mkdir -p '$place'"); Thread.sleep(500); return isThere(place) }
+        if (!waitUntil(30) { make() && make() }) throw RigProblem("The folder for the books could not be made")
+        for (folder in local.listFiles()!!) {
+            device.adb("push", folder.path, "$place/", seconds = 300)
+            if (!isThere("$place/${folder.name}")) throw RigProblem("The book \"${folder.name}\" was not copied into a folder of its own")
+        }
         local.deleteRecursively()
     }
 

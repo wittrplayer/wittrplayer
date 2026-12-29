@@ -142,9 +142,13 @@ class RigHook : ContentProvider() {
         for (root in roots()) {
             val nodes = JSONArray()
             val at = IntArray(2)
+            val inWindow = IntArray(2)
             fun find(view: View) {
                 if (view is ViewRootForTest) {
                     view.getLocationOnScreen(at)
+                    // Compose counts from the window, and so has the shift already with which Android 8 lifts a dialog above the keyboard
+                    view.getLocationInWindow(inWindow)
+                    for (i in 0..1) at[i] -= inWindow[i]
                     add(view.semanticsOwner.unmergedRootSemanticsNode, -1, at[0], at[1], nodes)
                 } else if (view is ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i))
             }
