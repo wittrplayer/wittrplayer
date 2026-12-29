@@ -2076,6 +2076,9 @@ Notes:
 - Duck on notification sounds (reduce volume, don't pause) — configurable; "Pause on Notification" option available
 - Pause on incoming call
 - Resume after call ends (configurable)
+- **Pause holds at every moment**, from the app, the notification, the widget, a headset, a watch and a car: also between two episodes, while an
+  episode is looked up or loads, and after one that cannot be played. The button shows "Pause" in those moments. What was on its way is then
+  there and waits, and Play goes on with it (`PlayStop`)
 - Pause when headphones disconnected (configurable). It holds at every moment: also between two episodes and while an episode is
   looked up and loaded, when nothing plays yet. What is on its way then arrives paused (`NoisyHold`)
 - **Resume on headphone reconnect** (configurable): when wired headphones are reconnected, auto-resume after a configurable delay (0 = disabled, or 1–30 seconds)

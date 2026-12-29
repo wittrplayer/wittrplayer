@@ -229,6 +229,11 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
   shows the list or plays it asks `MyEpisodesList`, never the DAO: the DAO only knows "My order", which is what `reorderMyEpisodes` stores.
   The sorted orders are worked out and stored nowhere, so nothing has to be moved when an episode arrives. A test that needs the stored order
   sets `MY_ORDER` first. `sortBy` moves Up next as a drag does; an episode that arrives later does not touch it.
+- **Pause holds at every moment, from everywhere** (`PlayStop`, one for the sleep timer and one for Pause). Between two episodes the player has ended, so a
+  button showed "Play" there, and a pause did nothing to what was on its way. Now `SessionPlayer` says "loading" while the service looks for the
+  next episode (`isMovingOn`), so every button, in the app, the notification, a headset, a car or the widget, is a pause button then.
+  What was on its way is loaded and waits, and Play goes on with it (`letItGoOn`). Whatever looks for the next episode runs inside `findNext`.
+  `PauseDeviceTest` has every moment and every way to pause; `PlaybackMoments` makes such a moment last.
 
 Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
 
@@ -245,7 +250,7 @@ Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with w
   when the user leaves the app. A countdown on a screen is collected with `collectAsStateWithLifecycle`.
 - **Left as they are, because they are work**: the podcast update and the two backup jobs of WorkManager, and while something plays or
   downloads the position (every half second), its storage (every 5 seconds) and the progress.
-- **The sleep timer stops playback at every moment** (`SleepStop`). Pausing the player is not enough: between two episodes, or while one loads,
+- **The sleep timer stops playback at every moment** (`PlayStop`). Pausing the player is not enough: between two episodes, or while one loads,
   something is on its way that plays a moment later. So once it ran out, `load()` never starts by itself, until the user asks for something:
   `userAsksToPlay()`, which every way of playing calls (it calls `userAsked()` too), and the actions in `STARTS_PLAYING`. **Whatever goes on
   to another episode by itself goes through `goOnWith`**, which also ends "End of episode". A Cast device cannot be paused while it

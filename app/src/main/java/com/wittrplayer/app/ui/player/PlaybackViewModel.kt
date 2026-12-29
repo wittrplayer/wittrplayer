@@ -203,6 +203,8 @@ class PlaybackViewModel @Inject constructor(
 
                         override fun onPlaybackStateChanged(state: Int) = syncState(mc)
 
+                        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = syncState(mc)
+
                         override fun onPlaybackParametersChanged(params: PlaybackParameters) {
                             _playbackSpeed.value = params.speed
                         }
@@ -221,7 +223,8 @@ class PlaybackViewModel @Inject constructor(
             _currentEpisodeId.value = episodeId
             fetchEpisodeDescription(episodeId)
         }
-        _isPlaying.value = mc.isPlaying
+        // What the button does: also while something loads, or the next episode is on its way, a tap is a pause
+        _isPlaying.value = !Util.shouldShowPlayButton(mc)
         _hasActiveEpisode.value = item != null
         closed?.let { message ->
             // Something plays again, from wherever: there is nothing left to undo, and the offer goes
