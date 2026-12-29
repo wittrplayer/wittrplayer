@@ -89,6 +89,8 @@ with large text, the start with a full storage, and three faults of timing (a he
 episode, a setting lost when its screen closed).
 Session 37 (2026-12-27) built the second stage of the workflow tests: seven more personas, with imports, the search, backups, an update
 from an older version and audiobooks, and rules for them. In the app it changed one thing: no job starts while the app is still starting.
+Session 38 (2026-12-28) fixed the seven faults that those tests found, with the sleep timer and the work of an idle app first, and gave the
+rig rules for them.
 Next: the owner's second look on their phone, testers with real cars (`docs/TESTING_ANDROID_AUTO.md`), the Cast test on real devices, then the gaps
 in `PARITY.md`. Fix bugs only with the owner's approval.
 
@@ -221,6 +223,40 @@ None open. All P1 findings of the audit are fixed, and so are the P2 findings li
 **What the user sees** (spec §0.1). Feed: every episode the podcast has. Downloads: what is on the phone and what is coming next. My Episodes: what the user
 is going to listen to, in order. Up next: what the player plays after the current episode, in the right panel.
 
+Added on 2026-12-28 (session 38, the seven faults of the workflow tests), with what to keep:
+
+- **An app with nothing to do does nothing.** Nothing asks in a loop or on a timer whether something changed: it listens, for as long as the
+  answer matters. `Networks.changes` is collected once and kept; never wait for "the first" change again and again, because Android tells
+  the network of now at every new registration (that was the loop: up to 12,000 times a minute). It only sends something when the network,
+  metered or not, the connection or a block changed, not for the strength of the signal. `getActiveDownloads` looks at the
+  progress every second while something downloads, sleeps until the time of the next attempt when there is one, and otherwise only
+  listens to the network, the queue and the settings about Wi-Fi. It listens once for as long as
+  the list has anything in it, and not anew for each download that finishes. `WaitingDownloadsTest` counts.
+- **Jobs that find nothing to start come less often** (`DownloadJobs.pauseAfter`): after 30 seconds, then twice as long each time, up to 15 minutes. It is
+  30 seconds again as soon as something downloads or the queue is looked at for another reason.
+- **No widget has an `updatePeriodMillis`** (`WidgetPeriodTest`): that wakes the phone. The list widget is drawn when something happens, and
+  when the user leaves the app. A countdown on a screen is collected with `collectAsStateWithLifecycle`.
+- **Left as they are, because they are work**: the podcast update and the two backup jobs of WorkManager, and while something plays or
+  downloads the position (every half second), its storage (every 5 seconds) and the progress.
+- **The sleep timer stops playback at every moment** (`SleepStop`). Pausing the player is not enough: between two episodes, or while one loads,
+  something is on its way that plays a moment later. So once it ran out, `load()` never starts by itself, until the user asks for something:
+  `userAsksToPlay()`, which every way of playing calls (it calls `userAsked()` too), and the actions in `STARTS_PLAYING`. **Whatever goes on
+  to another episode by itself goes through `goOnWith`**, which also ends "End of episode". A Cast device cannot be paused while it
+  loads, so it is paused when it starts. `SleepTimerDeviceTest` has every moment, with a made-up Cast device.
+- **One place for messages** (`LocalMessages`): a screen shows its messages there and never has a `SnackbarHost` of its own. The place is above the mini
+  player, the import card, the buttons of a panel and Android's buttons, also at the side in landscape. `MessagesTest` holds it without a player
+  and with both looks in both sizes. Run it with three buttons and with gestures, upright, on its side and at 320x640.
+- **With the bar and nothing in the player, `AppShell` has no room for Android's buttons of its own**: the bar is there and empty. What stands below the
+  screens, such as the import card, has to keep clear of them itself. The screens do it with their own `Scaffold`.
+- **The name of a book goes on only between two words** in "Continue" and in the list of a folder. The button stands below the name where it would
+  leave it too little room (`TextBesideButton`); `MeasuredText` therefore says how wide its longest word is.
+- **`FeedStatus` counts all episodes**, not those that the filter leaves: the note about the filter says that there are none, with "Show all".
+- **Every page of the welcome has a scroll position of its own.**
+- **The rig** knows Android's buttons by the names "NavigationBar" (on Android 8 and 11) and "Taskbar" (on 17). Until this session it did not
+  see them on Android 17. The new rules draw nothing at random, so all runs keep their numbers.
+- **A slow run begins its load only when a restarted phone is quiet** (`Device.awaitQuiet`). Before that, Android's own programs stop responding
+  too, with the old app as well as the new. **A run on Android 17 without working downloads proves nothing**: the rig waits for the storage first.
+
 Added on 2026-12-27 (session 37, the second stage of the workflow tests), with what to keep:
 
 - **No job starts while the app is still starting** (`QuietStart`). Android gives an app 8 seconds to answer when it starts a job, and
@@ -229,6 +265,10 @@ Added on 2026-12-27 (session 37, the second stage of the workflow tests), with w
   start, and those that are due start at once. So WorkManager's own bookkeeping (`setTaskExecutor`) and `DownloadJobs.update` wait until
   the main thread has answered promptly for about two seconds, or 40 seconds at most. New code that plans a job with Android's
   `JobScheduler` itself must call `QuietStart.await()` first; what goes through WorkManager is covered.
+  One gap stays, on purpose (session 38): a job that Android already had, and that falls due in the seconds in which the app starts. Part of
+  that time is over before any code of the app runs. The rest could only be covered by taking the jobs back at every start and planning them
+  again after it. An app that is closed in between would then have no jobs until the user opens it: no new episodes and no backups, with
+  nothing that says so. That is worse than a message once in a very long while. And when it was the job that started the app, that would stop it.
 - **No job is kept over a restart by Android** (`setPersisted` is not used). Android would start it by itself while the app starts. The
   app plans the downloads again at its start, and WorkManager starts the app after a restart for its own work.
 - **Eight personas.** `docs/WORKFLOW_TESTS.md` lists them. They share the steps in `Steps.kt` and `steps/`. The Commuter's draws are as
@@ -238,24 +278,14 @@ Added on 2026-12-27 (session 37, the second stage of the workflow tests), with w
   certificate.
 - **The older version for the update test is built from the history** (`OldApp`, a commit with database version 24). When the oldest
   version that users have moves on, change the commit there, and take one with a lower database version than today's.
-- **Faults in the app that these runs found and that are still open.** The owner decides about each. Do not work around them in the rig:
-  1. `DownloadRepositoryImpl.getActiveDownloads` signs up for news about the network and off again dozens of times a second while every
-     download waits: Android tells the network of now at once, so the wait on `networks.changes` ends at once.
-  2. The card "Your import is complete" lies behind Android's three buttons while nothing is in the player (normal mini player).
-  3. Messages of a screen itself (`SnackbarHost` in the podcast screen, My Episodes, a playlist and Backup) lie behind the floating mini
-     player. Those of the frame in `MainActivity` do not.
-  4. The "Continue" card of a book breaks its name inside a word on a small screen with 150% text.
-  5. A podcast that shows "Downloaded only" with nothing downloaded says "No episodes yet" as well.
-  6. The last page of the welcome opens scrolled down on a small screen with large text: the pages share one scroll position.
-  7. A sleep timer that runs out in the half second between two episodes does not stop playback: `onEpisodeFinished` starts the next
-     episode without looking whether the timer has paused in the meantime (it looks only after a sign-off that follows every episode).
+- **The seven faults of the app that these runs found** were fixed in session 38, see above.
 
 Added on 2026-12-27 (session 36, the faults that the workflow tests found), with the behaviour to keep:
 
 - **A title breaks only between two words** in the mini player (`WholeWordText`) and in the bar of a screen (`MiddleText` with
   `wholeWords`). A word that is too long for the line ends with an ellipsis. The title of a screen first gets smaller, down to 70%
   (`TITLE_SHRINKS_TO`), so that "Downloads" stays whole beside Cast, Up next and a menu on a phone of 320dp. `NarrowTitlesTest` holds
-  it at 320dp up to 200%. Elsewhere `MiddleText` is as it was: on a card a long word still goes on at the next line.
+  it at 320dp up to 200%. On most cards `MiddleText` is as it was: a long word still goes on at the next line.
 - **Every dialog is `AppDialog`**, never Material's `AlertDialog`: that one cuts off what does not fit in a low window (a text field,
   the last buttons, the end of a text) and nothing scrolls. In `AppDialog` the text scrolls between the title and the buttons, and
   where they leave it less than two fifths of the window the whole dialog scrolls. A list in its text needs `heightIn(max = ...)`.
@@ -270,7 +300,7 @@ Added on 2026-12-27 (session 36, the faults that the workflow tests found), with
 - **"Pause when headphones are disconnected" holds while nothing plays yet** (`NoisyHold`). The player pauses only what plays, and a
   load that was on its way ended in "play" whatever happened meanwhile. `load()` and `resume()` ask `noisyHold.holds`. Every way in
   which the user asks for something calls `userAsked()` first (`handleAction`, the callbacks of `SessionPlayer`); a new way to start
-  playing must do the same, or a headset that went a minute ago keeps it paused.
+  playing calls `userAsksToPlay()` (session 38), or a headset that went a minute ago keeps it paused.
 - **Seeking goes through `PlaybackService.seekTo`**, also from `SessionPlayer` (`onSeek`). A finished episode with nothing after it
   stays in the player, and "Delete played episodes" has removed its file by then: it is loaded again at that place, paused and not
   fetched. The player is stopped first, because one that has ended still counts as prepared and would fetch the stream at once.
@@ -323,7 +353,7 @@ Added on 2026-12-26 (session 34, the floating mini player and closing the player
   list, or after `verticalScroll` of a column. A button at the bottom of a screen gets it too, and a screen that does not scroll ends above
   the card with it. It reads `LocalPlayerSpace`, which is zero for the bar and without a player. A new screen needs it;
   `FloatingPlayerTest` walks through the screens and fails on anything that can be tapped and stays behind the card. Panels and dialogs need nothing.
-- **Messages stand above the player** in both looks: `AppShell` pads them by the height that the mini player reports, which for the card
+- **Messages stand above the player** in both looks (one place for all of them, see session 38): `AppShell` pads them by the height that the mini player reports, which for the card
   includes its gaps. The card about a finished import stands above the floating card, and the screen then ends above both.
 - **Closing the player** is `PlaybackViewModel.closePlayer`, for the swipe to the left on the mini player (`closesPlayerBySwipe`), its "Close
   player" action for a screen reader and "Stop playback" in the full player. It sends `ACTION_STOP_PLAYBACK`, which was there before, and shows

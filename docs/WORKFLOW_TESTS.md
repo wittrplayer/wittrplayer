@@ -373,6 +373,18 @@ Faults of the rig that looked like faults of the app, and what the rig does abou
   touch through the emulator there.
 - A title that was cut off at the top edge of a list that stood at its end was not brought into view: the rig went on scrolling down.
   It now looks where the title lies and moves the list the way it needs to go.
+- An app that is removed just after a start of Android 17, while Android still checks its storage, leaves its folder behind. The app that is
+  installed next is another user to Android and may not write there: every download fails, and many rules then have nothing to look at. The
+  rig waits for the storage and removes such a folder. A download that fails for want of the right to write is a broken rule ("Files").
+- The load of a slow run on top of the start of the phone is too much for Android: its home screen, status bar and phone app get "not
+  responding", and so does any app that opens then. After a restart the rig waits until the phone is quiet, and only then begins the load.
+  `/data/anr` on the device tells the two apart: `schedstat` of the main thread says how long it ran and how long it waited for a turn.
+- A button that the keyboard pushes away, or a field of which only the edge shows, is missed by a tap. The rig waits until the panel stands
+  still, and scrolls on until the field is in full view.
+- On Android 8 a dialog that the keyboard lifts was reported too high by the height of that shift, and the tap missed. A picture of the screen
+  beside the place of the tap shows such a thing at once. The hook now takes the shift into account once.
+- Do not run a slow run while the PC is busy with a build or with four emulators: a cold start of the app then gets "not responding" too.
+- An episode or a part of a book that began by itself while the rig looked for its "Play" says "Pause" by then. That is right.
 - A search in a list that fails says how far the list was scrolled, as `v` (down) and `^` (up) with the place and the end.
 
 ## Adding a persona
