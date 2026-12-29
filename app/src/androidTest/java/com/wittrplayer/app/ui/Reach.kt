@@ -32,16 +32,17 @@ fun SemanticsNodeInteractionsProvider.unreachable(): List<String> {
             ?: children.firstNotNullOfOrNull { child -> child.words().takeIf { it != "something" } } ?: "something"
 
     val found = mutableListOf<String>()
-    val nodes = onAllNodes(hasClickAction())
-    for (index in nodes.fetchSemanticsNodes().indices) {
-        val node = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: continue
+    // By its ID and not by its number: a list that scrolls makes and drops rows, and the same number is then another button
+    for (id in onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.id }) {
+        val one = onNode(SemanticsMatcher("the same button") { it.id == id })
+        val node = runCatching { one.fetchSemanticsNode() }.getOrNull() ?: continue
         if (!node.isCut()) continue
-        runCatching { nodes[index].performScrollTo() }
+        runCatching { one.performScrollTo() }
         // That moves the nearest thing that scrolls. Inside a dialog that scrolls as a whole, the one around it has to move too
-        var around = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull()?.takeIf { it.isCut() }?.parent
+        var around = runCatching { one.fetchSemanticsNode() }.getOrNull()?.takeIf { it.isCut() }?.parent
         while (around != null) {
             val scroll = around.config.getOrNull(SemanticsActions.ScrollBy)?.action
-            val now = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: break
+            val now = runCatching { one.fetchSemanticsNode() }.getOrNull() ?: break
             if (!now.isCut()) break
             if (scroll != null) {
                 val by = now.positionInRoot.y - around.positionInRoot.y
@@ -49,7 +50,7 @@ fun SemanticsNodeInteractionsProvider.unreachable(): List<String> {
             }
             around = around.parent
         }
-        val after = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: continue
+        val after = runCatching { one.fetchSemanticsNode() }.getOrNull() ?: continue
         if (after.isCut()) found += "\"${after.words()}\" of ${after.size} shows only ${after.boundsInRoot}"
     }
     return found.distinct()
