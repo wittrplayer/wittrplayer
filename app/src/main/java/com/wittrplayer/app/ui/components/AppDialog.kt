@@ -1,5 +1,6 @@
 package com.wittrplayer.app.ui.components
 
+import android.os.Build
 import android.util.TypedValue
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +26,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
@@ -151,7 +153,10 @@ private fun DialogArea(onDismissRequest: () -> Unit, properties: DialogPropertie
             }
         }
         val outside = if (!properties.dismissOnClickOutside) Modifier else Modifier.pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } }
-        Box(Modifier.fillMaxSize().then(outside).safeArea(), contentAlignment = Alignment.Center) {
+        // Android 8 gives the cursor to the first text field of a window that opens, and the keyboard then hides what stands above that field.
+        // Here the window itself takes it, so that the keyboard comes when the user taps the field, as on later versions
+        val first = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Modifier.focusTarget() else Modifier
+        Box(Modifier.fillMaxSize().then(outside).then(first).safeArea(), contentAlignment = Alignment.Center) {
             // A tap beside the buttons is not a tap outside
             Box(Modifier.width(dialogWidth()).pointerInput(Unit) { detectTapGestures { } }, propagateMinConstraints = true) { dialog() }
         }

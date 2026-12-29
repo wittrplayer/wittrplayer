@@ -251,6 +251,8 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
 - **While the user types** the mini player and the card about an import are away (`rememberIsTyping`): they would be behind the keyboard, and the
   screen needs the room. Where the keyboard leaves less than 150 dp, on a small phone on its side, the title bar is away too. A long message scrolls
   there, the import card takes at most half of the room, and a dialog scrolls to the whole text field again each time the keyboard changes its height.
+- **No dialog opens the keyboard by itself.** Android 8 gave the cursor to the first text field of a window, and the keyboard then hid the choices above
+  it ("End of episode" in the sleep timer, on a small phone). The window of `AppDialog` takes it instead.
 - **`SafeAreaTest` walks through everything**: each screen, both panels, the player, and every menu and dialog that a tap opens, with the
   keyboard up in every text field. A new `Screen` has to be added to its list, or it fails. Run it as `docs/TEST_EMULATORS.md` says.
 - **The freeze of Binger 12 after a restart is the load of the rig, not a fault of the app.** Android says "isn't responding" when the main thread gives

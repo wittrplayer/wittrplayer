@@ -18,12 +18,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.wittrplayer.app.ui.theme.WittrPlayerTheme
 import com.wittrplayer.app.ui.unreachable
 import org.junit.Assert.assertEquals
@@ -83,6 +86,12 @@ class AppDialogTest {
                         },
                         confirmButton = { TextButton(onClick = { events += "done" }) { Text("Done") } }
                     )
+                    // As the sleep timer: a button, and a text field below it
+                    4 -> AppDialog(
+                        onDismissRequest = {}, title = { Text("Sleep timer") },
+                        text = { Column { TextButton(onClick = {}) { Text("End of episode") }; OutlinedTextField("", {}, label = { Text("Name") }) } },
+                        confirmButton = { TextButton(onClick = {}) { Text("Close") } }
+                    )
                     // A notice: nothing but text, and its last sentence says what to do
                     else -> AppDialog(
                         onDismissRequest = {}, title = { Text("Backups") },
@@ -93,6 +102,20 @@ class AppDialogTest {
                 }
             }
         }
+    }
+
+    /** The keyboard would hide the choices above the field, as "End of episode" in the sleep timer on a small phone with Android 8. */
+    @Test
+    fun aTextField_waitsForATap() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        kind = 4
+        show()
+        compose.waitForIdle()
+        Thread.sleep(1_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("Name").assertIsNotFocused()
+        compose.onNodeWithText("Name").performScrollTo().performClick()
+        compose.onNodeWithText("Name").assertIsFocused()
     }
 
     @Test
