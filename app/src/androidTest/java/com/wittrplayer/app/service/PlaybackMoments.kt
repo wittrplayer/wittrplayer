@@ -141,13 +141,25 @@ abstract class PlaybackMoments {
         waitUntil("playing") { isPlaying(queue.first()) }
     }
 
-    /** Plays the last seconds of the first episode, and does [block] in the moment after its end. */
+    /**
+     * Plays the last seconds of the first episode, and does [block] in the moment after its end.
+     *
+     * The controller only reckons the position by the clock. Where the sound comes slowly, as on the emulator of CI, the end is
+     * further off than it says. So the database is held in rounds, until the episode has really ended.
+     */
     protected fun betweenTwoEpisodes(block: () -> Unit) {
         play(fromMs = 57_000)
-        waitUntil("near its end") { onMain { controller.currentPosition } > 59_000 }
-        holdingTheDatabase {
-            waitUntil("at its end") { onMain { controller.playbackState } != Player.STATE_READY }
-            block()
+        waitUntil("near its end") { onMain { controller.currentPosition } > 58_000 }
+        fun hasEnded() = onMain { controller.playbackState } != Player.STATE_READY
+        val since = SystemClock.elapsedRealtime()
+        var done = false
+        while (!done) {
+            assertTrue("the episode did not end within 15 seconds", SystemClock.elapsedRealtime() - since < 15_000)
+            holdingTheDatabase {
+                val round = SystemClock.elapsedRealtime()
+                while (!hasEnded() && SystemClock.elapsedRealtime() - round < 1_300) Thread.sleep(20)
+                if (hasEnded()) { block(); done = true }
+            }
         }
     }
 }
