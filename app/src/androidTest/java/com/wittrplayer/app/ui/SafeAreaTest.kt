@@ -176,6 +176,23 @@ class SafeAreaTest : PlayingApp() {
         if (found.add("${(fontScale * 100).toInt()}% $what")) Log.w(TAG, "${(fontScale * 100).toInt()}% $what")
     }
 
+    /** Most of what shows further down, so that nothing is passed over. False at the end. */
+    private fun scrollOnePage(): Boolean {
+        val lists = compose.onAllNodes(hasScrollAction())
+        var moved = false
+        for (index in lists.fetchSemanticsNodes().indices) {
+            fun at() = runCatching { lists[index].fetchSemanticsNode() }.getOrNull()?.takeIf { it.layoutInfo.isPlaced }
+            val node = at() ?: continue
+            val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: continue
+            if (node.config.getOrNull(SemanticsActions.ScrollBy) == null || node.boundsInRoot.height < 1f || range.value() >= range.maxValue()) continue
+            val before = range.value()
+            runCatching { lists[index].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, node.boundsInRoot.height * 0.7f) } }
+            compose.waitForIdle()
+            if (at()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() != before) moved = true
+        }
+        return moved
+    }
+
     private fun scrollToTheEnd() {
         val lists = compose.onAllNodes(hasScrollAction())
         for (index in lists.fetchSemanticsNodes().indices) {
@@ -227,7 +244,13 @@ class SafeAreaTest : PlayingApp() {
 
     private fun openPanel(description: String) {
         open(Screen.MyEpisodes)
-        tapDescription(description)
+        // On a small phone on its side a message can stand over the button for as long as it is there
+        repeat(4) {
+            if (shownCount("Close panel") > 0) return@repeat
+            if (it > 0) Log.w(TAG, "The tap on \"$description\" opened no panel, with ${windows()} windows and ${compose.onAllNodes(content).fetchSemanticsNodes().mapNotNull { node -> node.words()?.take(30) }.takeLast(12)}")
+            tapDescription(description)
+            Thread.sleep(if (it == 0) 300 else 3_000)
+        }
         compose.waitUntil("the panel is open", 10_000) { shownCount("Close panel") == 1 }
         compose.waitForIdle()
     }
@@ -412,16 +435,16 @@ class SafeAreaTest : PlayingApp() {
         reopen()
         typeInFields(where)
         reopen()
-        val first = taps().map { it.first }
-        scrollToTheEnd()
-        val names = (first.map { it to false } + taps().map { it.first to true }).distinctBy { it.first }
-        for ((name, isAtEnd) in names) {
+        val pages = mutableListOf(taps().map { it.first })
+        while (pages.size < 30 && scrollOnePage()) pages += taps().map { it.first }
+        val names = pages.flatMapIndexed { page, taps -> taps.map { it to page } }.distinctBy { it.first }
+        for ((name, page) in names) {
             if (!seen.add(name)) continue
             fun again(): Boolean {
                 closeWindows()
                 if (isStillThere() && press(name)) return true
                 reopen()
-                if (isAtEnd) scrollToTheEnd()
+                repeat(page) { scrollOnePage() }
                 return press(name)
             }
             if (!again()) continue
@@ -440,6 +463,7 @@ class SafeAreaTest : PlayingApp() {
     }
 
     private fun everyMenuAndDialog(scale: Float) {
+        compose.runOnIdle { compose.activity.window.decorView.let { Log.i(TAG, "The screen is ${it.width} x ${it.height}") } }
         play()
         pauseIfPlaying()
         setLook(floating = true)

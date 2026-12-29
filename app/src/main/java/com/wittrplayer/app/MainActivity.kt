@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.map
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -86,6 +88,7 @@ import javax.inject.Inject
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Settings
@@ -451,7 +454,8 @@ fun AppShell(
                         hasMiniPlayer       -> bottom + card
                         else                -> buttons + card
                     }
-                ).safeArea(WindowInsetsSides.Horizontal)   // in landscape the buttons of Android can be at the side
+                ).safeArea(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)   // in landscape the buttons of Android can be at the side
+                    .verticalScroll(rememberScrollState())   // for a long message where the keyboard leaves little room
             ) { SnackbarHost(snackbarHostState) }
         }
     ) {
@@ -493,7 +497,11 @@ fun AppShell(
                         Box(belowCard.safeArea(WindowInsetsSides.Horizontal).onSizeChanged { importCardHeight = it.height }) {
                             // Android can open the app at any screen. Manage feeds has the summary itself.
                             if (currentRoute != Screen.AllPublished.route && !isTyping) {
-                                ImportFinishedCard(onShow = { navController.navigate(Screen.AllPublished.route) { launchSingleTop = true } })
+                                // On a small phone on its side the screen keeps at least half of the room, and the card scrolls
+                                val half = with(density) { ((areaHeight - miniPlayerHeight) / 2).coerceAtLeast(0).toDp() }
+                                Box(Modifier.heightIn(max = half).verticalScroll(rememberScrollState())) {
+                                    ImportFinishedCard(onShow = { navController.navigate(Screen.AllPublished.route) { launchSingleTop = true } })
+                                }
                             }
                         }
                     }

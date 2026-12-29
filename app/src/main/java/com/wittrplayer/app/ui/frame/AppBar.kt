@@ -64,6 +64,8 @@ fun AppBar(
     actions: @Composable RowScope.() -> Unit = {},
     menuButton: @Composable () -> Unit = {}
 ) {
+    val isTooLow by rememberIsTooLowForTitle()
+    if (isTooLow) return NoTitleBar()
     val colors = LocalFrameColors.current
     val frame = LocalFrameActions.current
     CompositionLocalProvider(LocalContentColor provides colors.onDark) {

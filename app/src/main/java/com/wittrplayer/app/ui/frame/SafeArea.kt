@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -26,6 +27,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import com.wittrplayer.app.ui.theme.LocalFrameColors
 
 /**
@@ -90,6 +93,13 @@ internal fun Modifier.titleBar(): Modifier {
     return background(LocalFrameColors.current.bar).onSizeChanged { title?.pixels = it.height }
 }
 
+/** In place of a title bar that is away, so that its colour goes too. */
+@Composable
+internal fun NoTitleBar() {
+    val title = LocalTitleBarHeight.current
+    SideEffect { title?.pixels = 0 }
+}
+
 /**
  * The keyboard is on the screen. What stands at the bottom of the window beside the screen, the mini player and the card about an import,
  * would be behind it. They are away until the user has typed, and the screen has their room.
@@ -100,3 +110,23 @@ fun rememberIsTyping(): State<Boolean> {
     val density = LocalDensity.current
     return remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
 }
+
+/**
+ * The keyboard leaves so little of the window that the title bar would take the room of what is typed, as on a small phone on its side.
+ * The title bar is away then. Back closes the keyboard, and the bar is there again.
+ */
+@Composable
+internal fun rememberIsTooLowForTitle(): State<Boolean> {
+    val keyboard = WindowInsets.ime
+    val drawn = androidDraws
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current
+    return remember(keyboard, drawn, density, window) {
+        derivedStateOf {
+            val typing = keyboard.getBottom(density)
+            typing > 0 && window.containerSize.height - typing - drawn.getTop(density) < with(density) { LOW.roundToPx() }
+        }
+    }
+}
+
+private val LOW = 150.dp   // the title bar, and a text field with its label at large text

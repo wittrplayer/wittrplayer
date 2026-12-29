@@ -20,15 +20,25 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,6 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.wittrplayer.app.ui.frame.safeArea
+import kotlinx.coroutines.delay
 
 /**
  * Every dialog of the app. It looks like the `AlertDialog` of Material, and differs where the window is too low for it: on a small
@@ -61,6 +72,12 @@ fun AppDialog(
         Surface(modifier, shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
             BoxWithConstraints {
                 val window = constraints.maxHeight
+                val field = remember { TypedField() }
+                // The keyboard makes the dialog lower while it comes up, and what Compose scrolled to before that is out of sight again
+                LaunchedEffect(window) {
+                    delay(100)
+                    field.showAgain()
+                }
                 Layout(
                     modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
                     content = {
@@ -69,7 +86,7 @@ fun AppDialog(
                                 ProvideTextStyle(MaterialTheme.typography.headlineSmall, title)
                             }
                         }
-                        Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                        Box(Modifier.verticalScroll(rememberScrollState()).onFocusChanged { field.hasFocus = it.hasFocus }.then(WholeField(field)).padding(bottom = 24.dp)) {
                             // What scrolls by itself, as the choices of a setting do, may not be measured without an end. It gets
                             // a height that nothing reaches, and is then as tall as what it holds
                             Layout(content = {
@@ -153,6 +170,43 @@ private fun dialogWidth(): Dp {
     }
     val usual = if (screen.smallestScreenWidthDp >= 600) 560 else 320
     return maxOf(usual.toFloat(), screen.screenWidthDp * share).coerceAtMost(screen.screenWidthDp.toFloat()).dp
+}
+
+/**
+ * Compose scrolls to the line that is typed in, and the rest of the text field, its label and its border, can stay behind the edge of what
+ * scrolls. This asks for some room above and below that line too.
+ */
+private data class WholeField(val field: TypedField) : ModifierNodeElement<WholeFieldNode>() {
+    override fun create() = WholeFieldNode(field)
+    override fun update(node: WholeFieldNode) { node.field = field }
+    override fun InspectorInfo.inspectableProperties() { name = "wholeField" }
+}
+
+/** The text field of a dialog that has the cursor, and how to scroll to it once more. */
+private class TypedField {
+    var hasFocus = false
+    var scroll: (suspend () -> Unit)? = null
+
+    suspend fun showAgain() { if (hasFocus) scroll?.invoke() }
+}
+
+private class WholeFieldNode(var field: TypedField) : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
+        field.scroll = { scrollTo(childCoordinates, boundsProvider) }
+        scrollTo(childCoordinates, boundsProvider)
+    }
+
+    override fun onDetach() { field.scroll = null }
+
+    private suspend fun scrollTo(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
+        if (!isAttached) return
+        val around = with(requireDensity()) { 24.dp.toPx() }
+        bringIntoView {
+            val line = boundsProvider()
+            if (line == null || !isAttached || !childCoordinates.isAttached) null
+            else line.translate(requireLayoutCoordinates().localBoundingBoxOf(childCoordinates, clipBounds = false).topLeft).let { it.copy(top = it.top - around, bottom = it.bottom + around) }
+        }
+    }
 }
 
 /** In pixels. No text of a dialog is this tall. */

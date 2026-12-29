@@ -249,7 +249,8 @@ Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do
   in one too. So a new screen has nothing to do, and no screen uses `WindowInsets` of its own. The colour of the title bar goes on behind the
   status bar by itself (`titleBar()`). A dialog is an `AppDialog` and a menu an `AppMenu`: Material's own reach behind the keyboard or into the status bar on a phone on its side.
 - **While the user types** the mini player and the card about an import are away (`rememberIsTyping`): they would be behind the keyboard, and the
-  screen needs the room.
+  screen needs the room. Where the keyboard leaves less than 150 dp, on a small phone on its side, the title bar is away too. A long message scrolls
+  there, the import card takes at most half of the room, and a dialog scrolls to the whole text field again each time the keyboard changes its height.
 - **`SafeAreaTest` walks through everything**: each screen, both panels, the player, and every menu and dialog that a tap opens, with the
   keyboard up in every text field. A new `Screen` has to be added to its list, or it fails. Run it as `docs/TEST_EMULATORS.md` says.
 - **The freeze of Binger 12 after a restart is the load of the rig, not a fault of the app.** Android says "isn't responding" when the main thread gives
