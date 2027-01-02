@@ -17,7 +17,7 @@ class PhoneNotificationsTest {
             file.readLines().filter { Regex("\\bNotification(Compat)?\\.Builder\\(").containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" }
         }
         assertEquals(
-            listOf("PlaybackNotificationManager.kt: NotificationCompat.Builder(context, channelId).setColor(ShownColours.current.notification).setLocalOnly(true)"),
+            listOf("PlaybackNotificationManager.kt: NotificationCompat.Builder(context, channelId).setSmallIcon(R.drawable.ic_stat_wittr).setColor(ShownColours.current.notification).setLocalOnly(true)"),
             builders
         )
     }

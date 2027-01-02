@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!--
         Dark-mode counterpart of res/values/themes.xml.
         android:colorBackground must be declared explicitly — see values/themes.xml for the
         full explanation of why (MediaRouteButton / MediaRouterThemeHelper requirement).
 
-        The background of the dark theme in Theme.kt.
+        The background of the default colour, Purple, in the dark theme (Brand.kt).
     -->
     <style name="Theme.WittrPlayer" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorBackground">#FF101718</item>
+        <item name="android:colorBackground">#FF16151B</item>
+        <!-- The splash screen of Android 12 and later: the mark on ink, in both themes -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_launcher_foreground</item>
     </style>
 
 </resources>

@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder icon: a "W" inside the safe zone of an adaptive icon. The real icon comes later. -->
+<!-- The mark: a W drawn as a sound wave, last stroke lit. Do not recolour the lit stroke (spec §12). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000"
-        android:pathData="M33,38 L43,71 L54,45 L65,71 L75,38" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <group android:pivotX="54" android:pivotY="54.5" android:scaleX="0.82" android:scaleY="0.82" android:translateY="-0.5">
+    <path android:pathData="M27,38 L40.5,71 L54,46 L67.5,71" android:strokeColor="#F5EFFF" android:strokeWidth="9.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M67.5,71 L81,38" android:strokeColor="#AE95F8" android:strokeWidth="9.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+  </group>
 </vector>

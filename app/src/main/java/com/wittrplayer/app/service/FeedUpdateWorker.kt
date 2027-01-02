@@ -86,7 +86,6 @@ class FeedUpdateWorker @AssistedInject constructor(
      */
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val notification = phoneNotification(applicationContext, PlaybackNotificationManager.UPDATE_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle("Updating podcasts")
             .setOngoing(true)
             .build()

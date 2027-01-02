@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
-import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import androidx.datastore.core.DataStore
@@ -14,7 +13,6 @@ import androidx.datastore.preferences.core.Preferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import com.wittrplayer.app.MainActivity
-import com.wittrplayer.app.R
 import com.wittrplayer.app.data.settings.NotificationSetting
 import com.wittrplayer.app.data.settings.isOn
 import javax.inject.Inject
@@ -38,29 +36,29 @@ class UserNotifications @Inject constructor(
     /** @param found the feeds with new episodes */
     suspend fun newEpisodes(found: List<NewEpisodes>) {
         if (found.isEmpty()) return
-        add(NotificationSetting.NEW_EPISODES, found.map { it.describe() }, R.drawable.ic_widget_play) { "New episodes" }
+        add(NotificationSetting.NEW_EPISODES, found.map { it.describe() }) { "New episodes" }
     }
 
     suspend fun downloadComplete(episodeTitle: String) =
-        add(NotificationSetting.DOWNLOAD_COMPLETE, listOf(episodeTitle), android.R.drawable.stat_sys_download_done) {
+        add(NotificationSetting.DOWNLOAD_COMPLETE, listOf(episodeTitle)) {
             if (it == 1) "Episode downloaded" else "$it episodes downloaded"
         }
 
     suspend fun downloadFailed(episodeTitle: String, reason: String) =
-        add(NotificationSetting.DOWNLOAD_FAILED, listOf(FailureReasons.sentence(episodeTitle, reason)), android.R.drawable.stat_notify_error) {
+        add(NotificationSetting.DOWNLOAD_FAILED, listOf(FailureReasons.sentence(episodeTitle, reason))) {
             if (it == 1) "Download failed" else "$it downloads failed"
         }
 
     suspend fun feedUpdateFailed(feedTitle: String, reason: String) =
-        add(NotificationSetting.FEED_UPDATE_FAILED, listOf(FailureReasons.sentence(feedTitle, reason)), android.R.drawable.stat_notify_error) {
+        add(NotificationSetting.FEED_UPDATE_FAILED, listOf(FailureReasons.sentence(feedTitle, reason))) {
             if (it == 1) "Podcast could not be updated" else "$it podcasts could not be updated"
         }
 
     suspend fun backupFailed(reason: String) =
-        add(NotificationSetting.BACKUP_FAILED, listOf(reason), android.R.drawable.stat_notify_error) { "Automatic backup failed" }
+        add(NotificationSetting.BACKUP_FAILED, listOf(reason)) { "Automatic backup failed" }
 
     private suspend fun add(
-        setting: NotificationSetting, new: List<String>, @DrawableRes icon: Int, title: (count: Int) -> String
+        setting: NotificationSetting, new: List<String>, title: (count: Int) -> String
     ) {
         if (!isOn(setting)) return
         val manager = context.getSystemService<NotificationManager>() ?: return
@@ -68,7 +66,6 @@ class UserNotifications @Inject constructor(
             val lines = (new + (stillShown(manager, setting) - new.toSet())).take(MAX_LINES)
             val style = NotificationCompat.InboxStyle().also { lines.forEach(it::addLine) }
             val notification = phoneNotification(context, setting.channelId)
-                .setSmallIcon(icon)
                 .setContentTitle(title(lines.size))
                 .setContentText(lines.first())
                 .setStyle(if (lines.size == 1) NotificationCompat.BigTextStyle().bigText(lines.first()) else style)
