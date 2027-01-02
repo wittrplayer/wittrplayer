@@ -33,6 +33,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
+import com.wittrplayer.app.data.settings.AppColour
+import com.wittrplayer.app.ui.theme.Brand
 import com.wittrplayer.app.ui.theme.WittrPlayerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -202,9 +204,10 @@ class PlayerSheetTest {
     /** The player once had black text and icons on its dark background: it stands on no Surface that sets their colour. */
     @Test
     fun whatIsOnThePlayer_hasTheColourThatGoesWithItsBackground() {
+        fun onBackground(isDark: Boolean) = Brand.palette(AppColour.DEFAULT, isDark, null).scheme.onBackground
         open()
-        compose.runOnIdle { assertEquals(com.wittrplayer.app.ui.theme.LightColors.onBackground, contentColour) }
+        compose.runOnIdle { assertEquals(onBackground(isDark = false), contentColour) }
         compose.runOnIdle { isDark = 1 }
-        compose.runOnIdle { assertEquals(com.wittrplayer.app.ui.theme.DarkColors.onBackground, contentColour) }
+        compose.runOnIdle { assertEquals(onBackground(isDark = true), contentColour) }
     }
 }
