@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
-// The colours of the default choice, drawn by hand. Brand makes the other choices from them, and is the place to change the brand colour.
+// The colours of Teal, drawn by hand. Brand makes the other choices from them, also Purple, the default, and has the colours of the brand.
 // Text on every surface below has a contrast of at least 4.5 to 1. ThemeContrastTest checks each pair, so run it after any change. Do not
 // make text lighter with an alpha: use onSurfaceVariant.
 

@@ -76,19 +76,19 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun `the default colour is the one that is drawn, and a phone without an accent colour has it too`() {
+    fun `teal is as drawn, and a phone without an accent colour has the default`() {
         for (isDark in listOf(false, true)) {
             val drawn = if (isDark) DarkColors else LightColors
-            assertEquals(drawn.primary, Brand.palette(AppColour.DEFAULT, isDark).scheme.primary)
-            assertEquals(drawn.surface, Brand.palette(AppColour.PHONE, isDark, phoneAccent = null).scheme.surface)
+            assertEquals(drawn.primary, Brand.palette(AppColour.TEAL, isDark).scheme.primary)
+            assertEquals(Brand.palette(AppColour.DEFAULT, isDark).scheme.surface, Brand.palette(AppColour.PHONE, isDark, phoneAccent = null).scheme.surface)
             assertEquals(isDark, Brand.palette(AppColour.BLUE, isDark).frame.isDark)
         }
     }
 
     @Test
-    fun `every colour is as light as the default, so its contrast is the same`() {
-        for (colour in AppColour.entries - AppColour.DEFAULT - AppColour.PHONE) for (isDark in listOf(false, true)) {
-            val drawn = Brand.palette(AppColour.DEFAULT, isDark)
+    fun `amber and blue are as light as teal, so their contrast is the same`() {
+        for (colour in listOf(AppColour.AMBER, AppColour.BLUE)) for (isDark in listOf(false, true)) {
+            val drawn = Brand.palette(AppColour.TEAL, isDark)
             val made = Brand.palette(colour, isDark)
             for ((name, pick) in listOf<Pair<String, (Palette) -> Color>>(
                 "primary" to { it.scheme.primary }, "surface" to { it.scheme.surface }, "onSurfaceVariant" to { it.scheme.onSurfaceVariant },
@@ -102,14 +102,37 @@ class ThemeContrastTest {
     fun `the colours can be told apart`() {
         val swatches = (AppColour.entries - AppColour.PHONE).map { Brand.swatch(it) }
         assertEquals(swatches.size, swatches.toSet().size)
-        // Each has the hue of its name: amber is more red than blue, teal and blue are more blue than red, and teal has much green in it
+        // Each has the hue of its name: amber is more red than blue, the others are more blue than red. Teal has much green in it, and
+        // purple more red than green
         fun Color.name() = when {
             red > blue * 1.5f                          -> "amber"
             blue > red * 1.5f && green > blue * 0.75f  -> "teal"
-            blue > red * 1.2f                          -> "blue"
-            else                                       -> "plum"
+            red > green                                -> "purple"
+            else                                       -> "blue"
         }
-        assertEquals(listOf("teal", "plum", "amber", "blue"), swatches.map { it.name() })
+        assertEquals(listOf("purple", "teal", "amber", "blue"), swatches.map { it.name() })
+    }
+
+    /** The owner decided these values. */
+    @Test
+    fun `purple has the colours of the brand`() {
+        val light = Brand.palette(AppColour.PURPLE, isDark = false)
+        val dark = Brand.palette(AppColour.PURPLE, isDark = true)
+        assertEquals(listOf(Color(0xFF5A3FC0), Color(0xFFD8CEFF)), listOf(light.scheme.primary, light.scheme.secondaryContainer))
+        assertEquals(listOf(Color(0xFF23183E), Color(0xFFAE95F8)), listOf(light.frame.dock, light.frame.dockProgress))
+        assertEquals(listOf(Color(0xFFAE95F8), Color(0xFF23183E)), listOf(dark.scheme.primary, dark.frame.bar))
+        for (palette in listOf(light, dark)) assertEquals(
+            "a name or a button on a selected row", emptyList<String>(),
+            tooLow(4.5f, Triple("primary on secondaryContainer", palette.scheme.primary, palette.scheme.secondaryContainer))
+        )
+    }
+
+    @Test
+    fun `purple is the default and comes first, whoever had plum gets it, and a chosen teal stays`() {
+        assertEquals(listOf("Purple", "Teal", "Amber", "Blue", "My phone's colours"), AppColour.available(37).map { it.title })
+        assertEquals(AppColour.PURPLE, AppColour.DEFAULT)
+        assertEquals(AppColour.PURPLE, AppColour.of("PLUM", 26))
+        assertEquals(AppColour.TEAL, AppColour.of("TEAL", 26))
     }
 
     /** The widgets and the notifications take their colours from the choice too. */
@@ -136,7 +159,6 @@ class ThemeContrastTest {
         assertEquals(AppColour.entries.toList(), AppColour.available(31))
         assertEquals(AppColour.DEFAULT, AppColour.of("PHONE", 30))
         assertEquals(AppColour.PHONE, AppColour.of("PHONE", 31))
-        assertEquals(AppColour.PLUM, AppColour.of("PLUM", 26))
         assertEquals(AppColour.DEFAULT, AppColour.of(null, 37))
         assertEquals(AppColour.DEFAULT, AppColour.of("MAUVE", 37))
     }

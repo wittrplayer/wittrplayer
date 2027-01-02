@@ -17,20 +17,32 @@ class Palette(val scheme: ColorScheme, val frame: FrameColors)
 /**
  * The one place that says what the colours of the app are (§12).
  *
- * The colours in `Theme.kt` and `Color.kt` are drawn by hand, for the default colour, and checked for contrast. Every other choice is made
- * from them: each colour keeps how light it is and moves to another hue. How light a colour is decides its contrast, so text that can be
- * read in the default colour can be read in all of them, on every screen. `ThemeContrastTest` checks each choice all the same.
+ * The colours in `Theme.kt` and `Color.kt` are drawn by hand, in teal, and checked for contrast. Every other choice is made from them: each
+ * colour keeps how light it is and moves to another hue. How light a colour is decides its contrast, so text that can be read in teal can
+ * be read in all of them, on every screen. `ThemeContrastTest` checks each choice all the same.
  *
- * **To change the colour of the brand**, give [hues] another hue for [AppColour.DEFAULT], or draw the colours in `Theme.kt` again. No
- * screen needs to change.
+ * **Purple is the colour of the brand** and the default. It is made in the same way, and then the colours of the brand take the places that
+ * they are meant for ([withBrand]). To change the brand, change those: no screen needs to change.
  */
 object Brand {
+    /** The background of the icon, and dark surfaces. */
+    private val Ink = Color(0xFF23183E)
+
+    /** The lit stroke of the mark, and the accent on dark surfaces. Too light for text on a light one: that is [Purple]. */
+    private val Accent = Color(0xFFAE95F8)
+
+    /** Soft fills. */
+    private val Lavender = Color(0xFFD8CEFF)
+
+    /** Text and accents on light surfaces. */
+    private val Purple = Color(0xFF5A3FC0)
+
     /**
      * The hue of each choice, in degrees of the OKLCH colour circle, and how strong it is next to the colours as drawn. None: as drawn.
      * Amber is stronger, because a dark yellow soon looks brown. It stays dark where white text stands on it.
      */
     private val hues: Map<AppColour, Pair<Float, Float>> =
-        mapOf(AppColour.PLUM to (340f to 1f), AppColour.AMBER to (66f to 1.7f), AppColour.BLUE to (262f to 1f))
+        mapOf(AppColour.PURPLE to (Oklch.of(Purple.argb()).hue to 1f), AppColour.AMBER to (66f to 1.7f), AppColour.BLUE to (262f to 1f))
 
     /** How strong the accent colour of a phone has to be for the app to be as colourful as it is drawn. */
     private const val FULL_CHROMA = 0.11f
@@ -44,12 +56,28 @@ object Brand {
      */
     @Synchronized
     fun palette(colour: AppColour, isDark: Boolean, phoneAccent: Int? = null): Palette =
-        made.getOrPut(Triple(colour, isDark, phoneAccent.takeIf { colour == AppColour.PHONE })) {
+        if (colour == AppColour.PHONE && phoneAccent == null) palette(AppColour.DEFAULT, isDark)
+        else made.getOrPut(Triple(colour, isDark, phoneAccent.takeIf { colour == AppColour.PHONE })) {
             val scheme = if (isDark) DarkColors else LightColors
             val frame = if (isDark) DarkFrame else LightFrame
             val tint = tint(colour, phoneAccent) ?: return@getOrPut Palette(scheme, frame)
-            Palette(scheme.withColours(tint), frame.withColours(tint))
+            val tinted = Palette(scheme.withColours(tint), frame.withColours(tint))
+            if (colour == AppColour.PURPLE) tinted.withBrand() else tinted
         }
+
+    private fun Palette.withBrand(): Palette = if (frame.isDark) Palette(
+        scheme.copy(primary = Accent, onPrimary = Ink, surfaceTint = Accent, inversePrimary = Purple, onPrimaryContainer = Lavender),
+        FrameColors(
+            bar = Ink, panel = frame.panel, line = frame.line, dock = frame.dock, dockProgress = Accent, onDarkMuted = frame.onDarkMuted, isDark = true
+        )
+    ) else Palette(
+        scheme.copy(
+            primary = Purple, surfaceTint = Purple, inversePrimary = Accent, primaryContainer = Lavender, onPrimaryContainer = Ink,
+            secondaryContainer = Lavender, onSecondaryContainer = Ink,
+            onSurfaceVariant = Color(0xFF575266)   // a little darker than as made, for a second line of text on lavender
+        ),
+        FrameColors(bar = Purple, panel = frame.panel, line = frame.line, dock = Ink, dockProgress = Accent, onDarkMuted = frame.onDarkMuted)
+    )
 
     /** The colour that stands for a choice where the user picks one. */
     fun swatch(colour: AppColour, phoneAccent: Int? = null): Color = palette(colour, isDark = false, phoneAccent).frame.bar

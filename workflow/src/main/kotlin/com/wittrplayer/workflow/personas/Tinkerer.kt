@@ -21,7 +21,7 @@ object Tinkerer : Persona {
             3 -> Steps.switch("Auto-delete played episodes", chance(50), "auto_delete_played")
             4 -> pick("1.0", "1.2", "1.5").let { Steps.choose("Playback speed", it.removeSuffix(".0") + "×", "global_playback_speed", it) }
             5 -> pick("NEWER" to "The next newer one, then the rest", "OLDER" to "The next older one", "AS_SHOWN" to "The next in the list").let { (k, l) -> if (k == "NEWER") Steps.choose("Theme", "Light", "theme", "light") else Steps.choose("After an episode, play", l, "next_episode_in_feed", k) }
-            6 -> pick("Teal", "Plum", "Amber", "Blue").let { Steps.choose("Colour", it, "colour", it.uppercase()) }
+            6 -> pick("Purple", "Teal", "Amber", "Blue").let { Steps.choose("Colour", it, "colour", it.uppercase()) }
             7 -> pick("Small", "Large").let { Steps.choose("Mini player", it, "mini_player_size", it.uppercase()) }
             8 -> Steps.switch("Floating mini player", chance(50), "floating_mini_player")
             9 -> pick("light", "dark").let { t -> Steps.choose("Theme", t.replaceFirstChar { it.uppercase() }, "theme", t) }
