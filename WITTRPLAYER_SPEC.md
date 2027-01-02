@@ -3021,7 +3021,7 @@ Triple Click action:
 
 #### Interface Settings
 - Theme: System (default) / Light / Dark. "System" says what it means at this moment: "System (light now)"
-- Colour: Teal (default) / Plum / Amber / Blue, and on Android 12 and later "My phone's colours". Each is shown as a swatch. See §12
+- Colour: Purple (default) / Teal / Amber / Blue, and on Android 12 and later "My phone's colours". Each is shown as a swatch. See §12
 - Mini player: Large (default) / Small, see §7.6
 - Floating mini player (switch, off by default): "Shows the player as a card that floats above the list." Off is the bar at the bottom. See §7.6
 - Remember which categories are closed (switch, on by default) and Show unplayed counts on podcasts (switch, off by default), see §7.1. Both
@@ -3442,9 +3442,35 @@ If user selected sample feeds in Step 2, subscribe in background (non-blocking) 
 
 ## 12. Theming & Design System
 
+### Brand
+
+The mark is a W drawn as a sound wave, last stroke lit. **Do not recolour the lit stroke.** The only version in one colour is the one that
+Android asks for: the themed icon (`ic_launcher_monochrome`) and the icon in the status bar (`ic_stat_wittr`), which every notification has.
+
+| Name | Colour | For |
+|---|---|---|
+| Ink | `#23183E` | The background of the icon and of the splash screen, dark surfaces |
+| Light | `#F5EFFF` | The W |
+| Accent | `#AE95F8` | The lit stroke, and the accent in the dark theme. Never for text on a light surface |
+| Lavender | `#D8CEFF` | Soft fills |
+| Purple | `#5A3FC0` | Text and accents on white, with a contrast of 7 to 1 |
+
+The icon is an adaptive icon only, because the app needs Android 8. From Android 12 on the splash screen shows the mark on ink, in both themes.
+
 ### Color Palette
 
-The default is teal, drawn by hand in `ui/theme/Color.kt` and `Theme.kt`, for light and dark:
+The default is Purple, made of the colours of the brand:
+
+| | Light | Dark |
+|---|---|---|
+| Title bar | `#5A3FC0` | `#23183E` |
+| Accent | `#5A3FC0` | `#AE95F8` |
+| Selected rows, soft fills | `#D8CEFF` | `#38384E` |
+| Background, panel | `#E9ECEB`, `#F5F7F6` | `#16151B`, `#1E1E25` |
+| Text, secondary text | `#23232A`, `#575266` | `#E9EBEF`, `#A8AAB5` |
+| Mini player | `#23183E` | `#101016` |
+
+Teal is drawn by hand in `ui/theme/Color.kt` and `Theme.kt`, for light and dark, and the other choices are made from it:
 
 | | Light | Dark |
 |---|---|---|
@@ -3459,12 +3485,15 @@ see-through. No colours, icons or artwork of BeyondPod.
 
 **Default theme: the setting of the phone.** Settings also offers light and dark.
 
-**The colour of the app** is a setting of its own (`AppColour`, in backups): Teal, Plum, Amber, Blue and, from Android 12, "My phone's colours",
+**The colour of the app** is a setting of its own (`AppColour`, in backups): Purple, Teal, Amber, Blue and, from Android 12, "My phone's colours",
 which takes the accent colour that Android made from the wallpaper. `Brand` is the one place that says what the colours are. It makes every
-choice from the colours that are drawn for the default: each colour moves to another hue and stays exactly as light as it was. How light a
-colour is decides its contrast, so every choice has the contrast of the default, in light and dark, on every screen. `ThemeContrastTest` checks
-each choice, and for the phone's colours every hue, also grey ones. Errors stay red. Amber is darker than its name suggests wherever white
-text stands on it. To change the colour of the brand, change the default's hue in `Brand`, or draw the default again; no screen changes.
+choice from the colours that are drawn for Teal: each colour moves to another hue and stays exactly as light as it was. How light a colour
+is decides its contrast, so every choice has the contrast of Teal, in light and dark, on every screen. Purple is made in the same way, and
+then has the colours of the brand in the places of the table above. `ThemeContrastTest` checks each choice, and for the phone's colours
+every hue, also grey ones. Errors stay red. Amber is darker than its name suggests wherever white text stands on it. The colours of the
+brand are in `Brand`; no screen has one of its own.
+Plum was a choice until Purple came: a stored "PLUM" means Purple. An installation from
+before that without a stored colour stays on Teal, because the app could not tell who chose it. New installations are Purple.
 
 The widgets and the app's notifications follow the choice (`ShownColours`). The notification of the player gets it too, but Android colours
 that one from the artwork of the episode where there is any.
