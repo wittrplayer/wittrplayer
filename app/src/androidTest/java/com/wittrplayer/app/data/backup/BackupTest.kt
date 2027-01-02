@@ -2,6 +2,7 @@ package com.wittrplayer.app.data.backup
 
 import android.net.Uri
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
@@ -130,7 +131,7 @@ class BackupTest {
             it[AppSettings.SKIP_BACK_SECONDS] = 15
             it[AppSettings.GLOBAL_PLAYBACK_SPEED] = 1.3f
             it[AppSettings.THEME] = "dark"
-            it[AppSettings.COLOUR] = "PLUM"
+            it[AppSettings.COLOUR] = "AMBER"
             it[AppSettings.MY_EPISODES_ARTWORK] = "EPISODE"
             it[AppSettings.MY_EPISODES_SORT] = "BY_PODCAST"
             it[AppSettings.REMEMBER_CLOSED_CATEGORIES] = false
@@ -457,7 +458,7 @@ class BackupTest {
         bed.settings.edit { change(it) }
         val prefs = bed.settings.data.first()
         assertEquals(listOf("dark", true, 1.3f), listOf(prefs[AppSettings.THEME], prefs[AppSettings.SKIP_SILENCE], prefs[AppSettings.GLOBAL_PLAYBACK_SPEED]))
-        assertEquals("the colour of the app comes back with the theme", "PLUM", prefs[AppSettings.COLOUR])
+        assertEquals("the colour of the app comes back with the theme", "AMBER", prefs[AppSettings.COLOUR])
 
         // A file from before streaming had its own setting
         val old = SettingsBackup.parse("""{"download_on_wifi_only":true}""", replace = false)
@@ -478,5 +479,14 @@ class BackupTest {
         assertEquals(null, prefs[AppSettings.GLOBAL_DOWNLOAD_COUNT])
         assertEquals(10, prefs[AppSettings.GLOBAL_MAX_KEEP])
         assertEquals(0, prefs[AppSettings.SKIP_BACK_SECONDS])
+    }
+
+    /** Until Purple came the default was Teal, and nothing was stored for it. */
+    @Test
+    fun aBackupFromBeforePurple_staysTeal_andOneFromAfterIsAsItWas() = runBlocking {
+        fun restored(json: String) = mutablePreferencesOf().also { SettingsBackup.parse(json, replace = true)(it) }[AppSettings.COLOUR]
+        assertEquals("TEAL", restored("""{"theme":"dark"}"""))
+        assertEquals("BLUE", restored("""{"colour":"BLUE"}"""))
+        assertEquals(null, restored("""{"purple_is_default":true}"""))
     }
 }

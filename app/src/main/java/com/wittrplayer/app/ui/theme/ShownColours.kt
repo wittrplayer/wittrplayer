@@ -4,9 +4,14 @@ import android.content.Context
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import com.wittrplayer.app.data.settings.AppColour
+import com.wittrplayer.app.data.settings.appColour
+import com.wittrplayer.app.di.settingsStore
+import com.wittrplayer.app.service.canUseHilt
 import com.wittrplayer.app.widget.FeedListWidgetProvider
 import com.wittrplayer.app.widget.PlayerWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /**
@@ -37,11 +42,22 @@ object ShownColours {
 
     /** Reads the file, so not for the main thread. */
     fun read(context: Context): Colours = known ?: context.getSharedPreferences(FILE, Context.MODE_PRIVATE).let { stored ->
-        Colours(
+        if ("widget" !in stored) chosen(context)
+        else Colours(
             stored.getInt("widget", default.widget), stored.getInt("widget_muted", default.widgetMuted),
             stored.getInt("widget_accent", default.widgetAccent), stored.getInt("notification", default.notification)
         )
     }.also { known = it }
+
+    /**
+     * For a phone without the file, which is only written for a choice other than the default. Teal was the default until Purple came, so
+     * the file is missing for whoever chose Teal before that, and only the setting knows.
+     */
+    private fun chosen(context: Context): Colours {
+        if (!context.canUseHilt) return default   // Android is restoring the app, and the settings with it
+        val app = context.applicationContext
+        return of(runBlocking { app.settingsStore.data.first().appColour }, phoneAccent(app))
+    }
 
     /** The user chose [colour], or the app starts with it. The widgets follow at once. */
     suspend fun follow(context: Context, colour: AppColour) = withContext(Dispatchers.IO) {

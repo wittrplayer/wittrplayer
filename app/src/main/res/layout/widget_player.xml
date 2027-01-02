@@ -59,7 +59,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text=""
-            android:textColor="#FFC5D0D1"
+            android:textColor="#FFCDCDD6"
             android:textSize="12sp" />
 
     </LinearLayout>

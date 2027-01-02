@@ -68,6 +68,30 @@ class AppSettingsTest {
         assertEquals(false, OnboardingMigration.shouldMigrate(preferencesOf(AppSettings.ONBOARDING_DONE to true, AppSettings.THEME to "dark")))
     }
 
+    /** As the migrations run one after the other when the settings are opened. */
+    private suspend fun opened(before: Preferences): Preferences {
+        var prefs = before
+        for (migration in listOf(OnboardingMigration, KeepTealMigration, SplitWifiOnlyMigration)) if (migration.shouldMigrate(prefs)) prefs = migration.migrate(prefs)
+        return prefs
+    }
+
+    @Test
+    fun `a new installation is purple, and one from before purple keeps its colour`() = runTest {
+        suspend fun colour(before: Preferences) = opened(before)[AppSettings.COLOUR].let { AppColour.of(it, 37) }
+        assertEquals(AppColour.PURPLE, colour(emptyPreferences()))
+        val inUse = AppSettings.ONBOARDING_DONE to true
+        assertEquals("never chose, or chose Teal: the app cannot tell", AppColour.TEAL, colour(preferencesOf(inUse)))
+        assertEquals(AppColour.TEAL, colour(preferencesOf(AppSettings.THEME to "dark")))
+        for (chosen in AppColour.entries - AppColour.PURPLE) assertEquals(chosen, colour(preferencesOf(inUse, AppSettings.COLOUR to chosen.name)))
+        assertEquals(AppColour.PURPLE, colour(preferencesOf(inUse, AppSettings.COLOUR to "PLUM")))
+    }
+
+    @Test
+    fun `a new installation stays purple at every later start`() = runTest {
+        val first = opened(emptyPreferences()).toMutablePreferences().apply { this[AppSettings.ONBOARDING_DONE] = true }
+        assertEquals(null, opened(first)[AppSettings.COLOUR])
+    }
+
     @Test
     fun `the welcome goes on at the stored step`() {
         assertEquals(OnboardingStep.WELCOME, emptyPreferences().onboardingStep)

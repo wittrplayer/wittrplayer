@@ -73,6 +73,7 @@ object AppSettings {
     val MINI_PLAYER_SIZE        = stringPreferencesKey("mini_player_size")   // read it with miniPlayerSize
     val FLOATING_MINI_PLAYER    = booleanPreferencesKey("floating_mini_player") // default false: read it with isMiniPlayerFloating
     val COLOUR                  = stringPreferencesKey("colour")             // read it with appColour
+    val PURPLE_IS_DEFAULT       = booleanPreferencesKey("purple_is_default")  // see KeepTealMigration
     val MY_EPISODES_ARTWORK     = stringPreferencesKey("my_episodes_artwork") // read it with myEpisodesArtwork
     val MY_EPISODES_SORT        = stringPreferencesKey("my_episodes_sort")   // read it with myEpisodesSort
     val REMEMBER_CLOSED_CATEGORIES = booleanPreferencesKey("remember_closed_categories") // default true: read it with remembersClosedCategories
@@ -168,18 +169,21 @@ val Preferences.tinketyTonk: TinketyTonk
  * @param minSdk the first Android version that has it
  */
 enum class AppColour(val title: String, val minSdk: Int = 0) {
-    TEAL("Teal"), PLUM("Plum"), AMBER("Amber"), BLUE("Blue"),
+    PURPLE("Purple"), TEAL("Teal"), AMBER("Amber"), BLUE("Blue"),
 
     /** The accent colour that Android takes from the wallpaper, on Android 12 and later. */
     PHONE("My phone's colours", minSdk = 31);
 
     companion object {
-        val DEFAULT = TEAL
+        val DEFAULT = PURPLE
 
         /** The choices that a phone with this version of Android has. */
         fun available(sdk: Int): List<AppColour> = entries.filter { sdk >= it.minSdk }
 
-        /** The choice with this stored name. One that this phone does not have, as after a restore from a newer phone, is the default. */
+        /**
+         * The choice with this stored name. One that this phone does not have, as after a restore from a newer phone, is the default. So is
+         * "PLUM", a choice until Purple came: it is still in settings and backups of before, and means Purple.
+         */
         fun of(stored: String?, sdk: Int): AppColour = available(sdk).firstOrNull { it.name == stored } ?: DEFAULT
     }
 }
@@ -249,6 +253,23 @@ object OnboardingMigration : DataMigration<Preferences> {
 
     override suspend fun migrate(currentData: Preferences): Preferences = currentData.toMutablePreferences().apply {
         this[AppSettings.ONBOARDING_DONE] = currentData.asMap().isNotEmpty()
+    }.toPreferences()
+
+    override suspend fun cleanUp() = Unit
+}
+
+/**
+ * Teal was the default until Purple came, and choosing what is chosen already stores nothing. So whoever uses the app since before that
+ * and has no stored colour may have chosen Teal: they keep it. A new installation gets Purple.
+ *
+ * It runs once, which [AppSettings.PURPLE_IS_DEFAULT] remembers. Must run after [OnboardingMigration], which tells the two apart.
+ */
+object KeepTealMigration : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences) = AppSettings.PURPLE_IS_DEFAULT !in currentData
+
+    override suspend fun migrate(currentData: Preferences): Preferences = currentData.toMutablePreferences().apply {
+        if (currentData[AppSettings.ONBOARDING_DONE] == true && AppSettings.COLOUR !in currentData) this[AppSettings.COLOUR] = AppColour.TEAL.name
+        this[AppSettings.PURPLE_IS_DEFAULT] = true
     }.toPreferences()
 
     override suspend fun cleanUp() = Unit

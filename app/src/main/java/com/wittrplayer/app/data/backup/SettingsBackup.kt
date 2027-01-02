@@ -2,6 +2,7 @@ package com.wittrplayer.app.data.backup
 
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import com.wittrplayer.app.data.settings.AppColour
 import com.wittrplayer.app.data.settings.AppSettings
 import com.wittrplayer.app.data.settings.NotificationSetting
 import org.json.JSONException
@@ -27,7 +28,7 @@ object SettingsBackup {
         AppSettings.AUTOPLAY_NEWER_NEXT, AppSettings.STREAM_ON_WIFI_ONLY, AppSettings.AUTO_UPDATE_ENABLED,
         AppSettings.UPDATE_ON_WIFI_ONLY, AppSettings.DOWNLOAD_ON_WIFI_ONLY, AppSettings.AUTO_DELETE_PLAYED,
         AppSettings.ADD_AUTO_DOWNLOADS, AppSettings.ADD_MANUAL_DOWNLOADS, AppSettings.DOWNLOADS_ON_TOP, AppSettings.AUTO_BACKUP_ENABLED,
-        AppSettings.REMEMBER_CLOSED_CATEGORIES, AppSettings.SHOW_UNPLAYED_COUNTS, AppSettings.FLOATING_MINI_PLAYER
+        AppSettings.REMEMBER_CLOSED_CATEGORIES, AppSettings.SHOW_UNPLAYED_COUNTS, AppSettings.FLOATING_MINI_PLAYER, AppSettings.PURPLE_IS_DEFAULT
     ) + NotificationSetting.entries.map { it.key }
 
     /**
@@ -90,6 +91,10 @@ object SettingsBackup {
         if (!replace && !json.has(AppSettings.STREAM_ON_WIFI_ONLY.name) && json.has(downloadKey)) {
             val both = json.getBoolean(downloadKey)
             changes += { it[AppSettings.STREAM_ON_WIFI_ONLY] = both }
+        }
+        // A full backup from before Purple was the default: without a colour the app was teal. See KeepTealMigration
+        if (replace && !json.has(AppSettings.PURPLE_IS_DEFAULT.name) && !json.has(AppSettings.COLOUR.name)) {
+            changes += { it[AppSettings.COLOUR] = AppColour.TEAL.name }
         }
         // A settings file from before "The next in the list" has only the old key, which the new one would hide
         if (json.has(AppSettings.AUTOPLAY_NEWER_NEXT.name) && !json.has(AppSettings.NEXT_EPISODE.name)) {

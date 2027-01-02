@@ -41,6 +41,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
 import com.google.common.collect.ImmutableList
+import com.wittrplayer.app.R
 import com.wittrplayer.app.ui.theme.ShownColours
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -418,7 +419,7 @@ class PlaybackService : MediaLibraryService(), CarSession.Host {
                 builder.setColor(ShownColours.current.notification)
                 return super.addNotificationActions(mediaSession, mediaButtons, builder, actionFactory)
             }
-        })
+        }.apply { setSmallIcon(R.drawable.ic_stat_wittr) })
 
         // Streams go the way downloads go: the same redirects, also between http and https, and the app's user agent.
         // Media3's own connections follow no redirect to the other of the two, so such episodes downloaded but did not stream.

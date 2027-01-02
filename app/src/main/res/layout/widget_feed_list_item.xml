@@ -49,7 +49,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#FFC5D0D1"
+            android:textColor="#FFCDCDD6"
             android:textSize="11sp" />
 
     </LinearLayout>

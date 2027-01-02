@@ -91,6 +91,8 @@ Session 37 (2026-12-27) built the second stage of the workflow tests: seven more
 from an older version and audiobooks, and rules for them. In the app it changed one thing: no job starts while the app is still starting.
 Session 38 (2026-12-28) fixed the seven faults that those tests found, with the sleep timer and the work of an idle app first, and gave the
 rig rules for them.
+Session 40 (2027-01-02) put the brand into the app: the new icon, one icon for every notification, the splash screen, and Purple as the default
+colour in place of Plum. Whoever had Teal keeps it.
 Next: the owner's second look on their phone, testers with real cars (`docs/TESTING_ANDROID_AUTO.md`), the Cast test on real devices, then the gaps
 in `PARITY.md`. Fix bugs only with the owner's approval.
 
@@ -222,6 +224,19 @@ None open. All P1 findings of the audit are fixed, and so are the P2 findings li
 
 **What the user sees** (spec §0.1). Feed: every episode the podcast has. Downloads: what is on the phone and what is coming next. My Episodes: what the user
 is going to listen to, in order. Up next: what the player plays after the current episode, in the right panel.
+
+Added on 2027-01-02 (session 40, the brand), with what to keep. Spec §12 has the colours:
+
+- **Do not recolour the lit stroke of the mark.** The W is `#F5EFFF` and its last stroke `#AE95F8`, on ink `#23183E`. Only the themed icon and the
+  icon in the status bar are in one colour, because Android asks for that.
+- **Brand colours**: ink `#23183E`, light `#F5EFFF`, accent `#AE95F8`, lavender `#D8CEFF`, and `#5A3FC0` for text and accents on white. `#AE95F8` is never
+  text on a light surface.
+- **Every notification has `ic_stat_wittr`**: `phoneNotification` sets it, and `PlaybackService` sets it for the one of Media3. Set no other small icon.
+- **Purple is the default** (`AppColour.DEFAULT`). Teal is still what is drawn in `Theme.kt`, and the base of every other choice: do not draw it again.
+- **Who has which colour after the update**: a stored choice stays and "PLUM" means Purple. Choosing the colour that is chosen already stores
+  nothing, so "never chose" and "chose Teal" looked the same: both stay on Teal, which `KeepTealMigration` stores once. A new installation is Purple.
+  `SettingsBackup` does the same for a full backup from before. The file of `ShownColours` was never written for the default, so without it
+  `ShownColours.read` asks the setting, or the widgets of those on Teal would turn purple until the app is opened.
 
 Added on 2026-12-29 (session 39, "Sort by", one safe area, and downloads that do not wait), with what to keep:
 
@@ -516,7 +531,7 @@ Added on 2026-12-25 (session 31, after the owner's test on a phone with large te
 - **A switch on the settings screen has an explanation below its title**, never "On" or "Off" (`SwitchPref` takes none without one). The two settings
   about My Episodes are under "What goes into My Episodes"; their keys and stored values are the old ones (`SettingTextsTest`).
 - **The colour of the app** (`AppColour`, `COLOUR`, in backups): `Brand` is the only place that says what the colours of a choice are. It makes them
-  from the colours drawn in `Theme.kt` and `Color.kt`, each as light as it was, so the contrast is that of the default. Never write a colour of the
+  from the colours drawn in `Theme.kt` and `Color.kt` (Teal), each as light as it was, so the contrast is that of Teal. Purple also has the brand's own colours. Never write a colour of the
   brand anywhere else, and take colours from `MaterialTheme.colorScheme` or `LocalFrameColors`. `ThemeContrastTest` checks every choice and every
   accent colour a phone can have; add each new pair of colours there. "My phone's colours" takes only the hue and strength of the phone's accent colour.
 - **Widgets and notifications** get their colours from `ShownColours`, which `MainActivity` keeps in step with the choice. Use `ShownColours.current`
@@ -873,7 +888,7 @@ Added on 2026-12-23 (session 12), with the behaviour to keep:
   After every episode. Only at the ends in `onEpisodeFinished` and when the sleep timer pauses something that was playing. Never while casting,
   never on pause or stop. "After every episode" waits for the sound before the next episode starts, and says it only once at the end of the
   queue. The sound is `SignOff`: `RecordedSignOff`, or else `SpokenSignOff` (text-to-speech), see session 33.
-- **About**: `AboutScreen`, from Settings. **Icon**: a placeholder adaptive icon (a "W" on blue) in `drawable/ic_launcher_*`; the real one comes later.
+- **About**: `AboutScreen`, from Settings. **Icon**: an adaptive icon in `drawable/ic_launcher_*`, see session 40.
 
 Fixed on 2026-12-20, with the behaviour to keep:
 

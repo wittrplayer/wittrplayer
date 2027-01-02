@@ -11,6 +11,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import com.wittrplayer.app.data.settings.KeepTealMigration
 import com.wittrplayer.app.data.settings.OnboardingMigration
 import com.wittrplayer.app.data.settings.SplitWifiOnlyMigration
 import javax.inject.Singleton
@@ -21,7 +22,7 @@ internal val Context.settingsStore: DataStore<Preferences> by preferencesDataSto
     // A settings file that cannot be read any more (the phone was full while it was written, for example) would end the
     // app at every start. The settings then go back to their defaults, and the podcasts stay.
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-    produceMigrations = { listOf(OnboardingMigration, SplitWifiOnlyMigration) }
+    produceMigrations = { listOf(OnboardingMigration, KeepTealMigration, SplitWifiOnlyMigration) }
 )
 
 @Module
